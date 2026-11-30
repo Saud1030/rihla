@@ -46,6 +46,7 @@ export const PATH_SECTIONS: [prefix: string, section: Section | "users"][] = [
   ["/admin/vehicles", "catalog"],
   ["/admin/appearance", "appearance"],
   ["/admin/banners", "appearance"],
+  ["/admin/profile", "appearance"],
   ["/admin/settings", "settings"],
   ["/admin/integrations", "settings"],
   ["/admin/users", "users"],
