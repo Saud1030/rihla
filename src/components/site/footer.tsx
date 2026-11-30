@@ -54,6 +54,7 @@ async function FooterLinks({ lang, t }: { lang: Locale; t: Dictionary }) {
       <Link href={`/${lang}/fleet`} className="block text-white/80 hover:text-white">{t.nav.fleet}</Link>
       <Link href={`/${lang}/booking`} className="block text-white/80 hover:text-white">{t.nav.myBooking}</Link>
       <Link href={`/${lang}/contact`} className="block text-white/80 hover:text-white">{t.nav.contact}</Link>
+      <a href="/profile" className="block text-white/80 hover:text-white">{lang === "ar" ? "عن الشركة" : "About us"}</a>
       <Link href={`/${lang}/terms`} className="block text-white/80 hover:text-white">{t.footer.terms}</Link>
       <Link href={`/${lang}/drivers/join`} className="block text-white/80 hover:text-white">{t.join.link}</Link>
     </nav>
