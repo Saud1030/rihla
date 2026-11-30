@@ -22,6 +22,7 @@ export const LINKS = [
   { href: "/admin/vehicles", label: "السيارات" },
   { href: "/admin/appearance", label: "المظهر والشعار" },
   { href: "/admin/banners", label: "الخلفية والبنرات" },
+  { href: "/admin/profile", label: "الملف التعريفي (/profile)" },
   { href: "/admin/settings", label: "الإعدادات" },
   { href: "/admin/integrations", label: "بوابات الدفع والواتساب" },
   { href: "/admin/users", label: "المستخدمين والصلاحيات" },

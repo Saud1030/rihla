@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Building2,
   BadgePercent,
   CalendarCheck,
   CreditCard,
@@ -53,6 +54,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/vehicles": Car,
   "/admin/appearance": Palette,
   "/admin/banners": ImageIcon,
+  "/admin/profile": Building2,
   "/admin/settings": Settings,
   "/admin/integrations": CreditCard,
   "/admin/users": UserCog,

@@ -47,6 +47,9 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // The company profile site is one static page of its own (public/profile), without a locale
+  if (pathname === "/profile" || pathname.startsWith("/profile/")) return NextResponse.next();
+
   // Public site: make sure every path starts with a locale
   const hasLocale = LOCALES.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`));
   if (hasLocale) return NextResponse.next();

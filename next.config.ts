@@ -32,10 +32,15 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return [
-      // browsers ask for /favicon.ico on their own: the company logo
-      { source: "/favicon.ico", destination: "/api/brand/favicon?size=48" },
-    ];
+    return {
+      // the company profile site is a static page (public/profile) served at /profile
+      beforeFiles: [{ source: "/profile", destination: "/profile/index.html" }],
+      afterFiles: [
+        // browsers ask for /favicon.ico on their own: the company logo
+        { source: "/favicon.ico", destination: "/api/brand/favicon?size=48" },
+      ],
+      fallback: [],
+    };
   },
   async headers() {
     return [
@@ -52,7 +57,7 @@ const nextConfig: NextConfig = {
       },
       {
         // everything except uploaded files (logo, banners, receipts), which send their own stricter policy
-        source: "/((?!api/brand/|api/banners/|api/admin/receipts/|api/admin/drivers/|api/booking/).*)",
+        source: "/((?!api/brand/|api/banners/|api/profile/img/|api/admin/receipts/|api/admin/drivers/|api/booking/).*)",
         headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }],
       },
     ];
