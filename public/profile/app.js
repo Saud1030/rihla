@@ -137,6 +137,7 @@ function renderHeader() {
     <a href="#home" class="brand" aria-label="Mighty Hands"><img src="/profile/assets/logo.png" alt="Mighty Hands"></a>
     <nav class="nav">${nav().map(n => `<a href="${n[0]}" data-nav="${n[0]}">${n[1]}</a>`).join('')}</nav>
     <div class="hdr-actions">
+<button class="pill theme-btn" id="themeBtn" aria-label="${L('تبديل الوضع الفاتح / الداكن', 'Toggle light / dark mode')}" title="${L('الوضع الفاتح / الداكن', 'Light / dark')}"><svg class="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
       <button class="pill lang" id="langBtn">${lang === 'ar' ? 'EN' : 'عربي'}</button>
       <a class="pill fill mag" id="bookBtn" href="${CONFIG.mainSite}" target="_blank" rel="noopener">${L('احجز عبر mhryd.com', 'Book at mhryd.com')}</a>
       <button class="burger" id="burger" aria-label="Menu"><i></i><i></i></button>
@@ -537,11 +538,17 @@ function countUp(el) {
    Events
    ========================================================= */
 document.addEventListener('click', e => {
+  if (e.target.closest('#themeBtn')) { toggleTheme(); return; }
   if (e.target.closest('#langBtn') || e.target.closest('#langBtn2')) { toggleLang(); return; }
   if (e.target.closest('#burger')) { $('#mmenu').classList.toggle('open'); document.body.classList.toggle('no-scroll', $('#mmenu').classList.contains('open')); return; }
   const mma = e.target.closest('#mmenu a'); if (mma) { $('#mmenu').classList.remove('open'); document.body.classList.remove('no-scroll'); return; }
   const hc = e.target.closest('#heroCar'); if (hc) { location.hash = hc.dataset.href; return; }
 });
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('mh-theme', next); } catch (e) { /* بدون حفظ */ }
+}
 function toggleLang() {
   lang = lang === 'ar' ? 'en' : 'ar';
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
