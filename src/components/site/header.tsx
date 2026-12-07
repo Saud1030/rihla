@@ -29,6 +29,7 @@ export function SiteHeader({ lang, t, brand, packages = false }: { lang: Locale;
     { href: `/${lang}/fleet`, label: t.nav.fleet, icon: "fleet" },
     { href: `/${lang}/booking`, label: t.nav.myBooking, icon: "booking" },
     { href: `/${lang}/contact`, label: t.nav.contact, icon: "contact" },
+    { href: "/profile", label: lang === "ar" ? "الملف الشخصي" : "Profile", icon: "profile", plain: true },
   ];
   const themeLabels = lang === "ar" ? { dark: "الوضع الداكن", light: "الوضع الفاتح" } : { dark: "Dark mode", light: "Light mode" };
   return (

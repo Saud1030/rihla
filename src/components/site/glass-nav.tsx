@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Car, Home, Mail, Map as MapIcon, Moon, Sun, Ticket, type LucideIcon } from "lucide-react";
+import { Building2, Car, Home, Mail, Map as MapIcon, Moon, Sun, Ticket, type LucideIcon } from "lucide-react";
 
-const ICONS: Record<string, LucideIcon> = { home: Home, routes: MapIcon, fleet: Car, booking: Ticket, contact: Mail };
+const ICONS: Record<string, LucideIcon> = { home: Home, routes: MapIcon, fleet: Car, booking: Ticket, contact: Mail, profile: Building2 };
 
-export type GlassLink = { href: string; label: string; icon: keyof typeof ICONS; exact?: boolean };
+export type GlassLink = { href: string; label: string; icon: keyof typeof ICONS; exact?: boolean; /** a page outside the site's language routes (a plain link, not a client navigation) */ plain?: boolean };
 
 /**
  * The site's main menu as a glass pill. The highlight ("bead") slides to the chosen page and
@@ -68,8 +68,9 @@ export function GlassNav({ links }: { links: GlassLink[] }) {
         {links.map((l, i) => {
           const Icon = ICONS[l.icon];
           const on = i === idx;
+          const Tag = l.plain ? "a" : Link;
           return (
-            <Link
+            <Tag
               key={l.href}
               href={l.href}
               ref={(el) => {
@@ -81,7 +82,7 @@ export function GlassNav({ links }: { links: GlassLink[] }) {
             >
               <Icon className="size-4 shrink-0 lg:max-xl:hidden" aria-hidden strokeWidth={2} />
               {l.label}
-            </Link>
+            </Tag>
           );
         })}
       </nav>
