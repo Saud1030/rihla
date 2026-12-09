@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import {
   clearLoginFailures,
@@ -21,6 +21,8 @@ import { normalizePhone } from "@/lib/phone";
 import { requestRating } from "@/lib/trip-messages";
 import { invalidateCatalogCache } from "@/lib/catalog";
 import { cancelPaidBooking } from "@/lib/cancellation";
+import { BLOCKING_REFUND_STATUSES, DELETABLE_STATUSES, deleteBlockReason } from "@/lib/booking-delete";
+import { bookingNo } from "@/lib/format";
 import { driveMinutes, roadKm } from "@/lib/pricing";
 import { detectFile, IMAGE_TYPES, MB } from "@/lib/files";
 import { recordCashPayment } from "@/lib/cash";
@@ -845,6 +847,52 @@ export async function markRefundManual(_prev: ActionState, formData: FormData): 
   revalidatePath(`/admin/bookings/${b.ref}`);
   revalidatePath("/admin");
   return { ok: true, message: "تم تسجيل الاسترداد كمُعالَج يدويًا." };
+}
+
+/**
+ * Delete the selected bookings for good (owner only). Only unpaid or cancelled bookings with no refund pending and no
+ * voucher / tax invoice are deleted; the others are reported and left untouched. The guards are repeated in the DELETE
+ * itself, so a booking that changed since the page loaded is still protected.
+ */
+export async function deleteBookings(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const session = await requireSection("bookings");
+  if (session.role !== "owner") return { error: "حذف الحجوزات للمدير فقط." };
+  const ids = [...new Set(formData.getAll("ids").map(String))].filter((v) => /^[0-9a-f-]{36}$/i.test(v)).slice(0, 100);
+  if (!ids.length) return { error: "اختر حجزًا واحدًا على الأقل." };
+  const rows = await db.select().from(s.bookings).where(inArray(s.bookings.id, ids));
+  const okIds = rows.filter((r) => !deleteBlockReason(r)).map((r) => r.id);
+  const blocked = rows.filter((r) => deleteBlockReason(r));
+  let deleted: { ref: string; number: number }[] = [];
+  if (okIds.length) {
+    try {
+      deleted = await db
+        .delete(s.bookings)
+        .where(
+          and(
+            inArray(s.bookings.id, okIds),
+            inArray(s.bookings.status, [...DELETABLE_STATUSES]),
+            notInArray(s.bookings.refundStatus, [...BLOCKING_REFUND_STATUSES]),
+            isNull(s.bookings.receiptNo),
+            isNull(s.bookings.invoiceNo),
+            isNull(s.bookings.einvoiceId),
+          ),
+        )
+        .returning({ ref: s.bookings.ref, number: s.bookings.number });
+    } catch (e) {
+      console.error("deleteBookings failed", e);
+      return { error: "تعذّر الحذف. ما تغيّر شي، حاول مرة ثانية." };
+    }
+  }
+  if (deleted.length) console.info(`[audit] ${session.email} deleted bookings: ${deleted.map((d) => d.ref).join(", ")}`);
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin");
+  const skipped = blocked.length + (okIds.length - deleted.length);
+  const why = blocked
+    .slice(0, 4)
+    .map((b) => `${bookingNo(b.number)}: ${deleteBlockReason(b)}`)
+    .join(" · ");
+  if (!deleted.length) return { error: `ما انحذف شي. ${why || "تغيّرت حالة الحجوزات، حدّث الصفحة."}` };
+  return { ok: true, message: `تم حذف ${deleted.length} حجز.${skipped ? ` وتُرك ${skipped} لأنه لا يُحذف. ${why}` : ""}` };
 }
 
 /* ---------- Hourly & cancellation settings ---------- */
