@@ -46,5 +46,21 @@ export async function maybeSweep() {
   const g = globalThis as unknown as { __rihlaLastSweep?: number };
   if (Date.now() - (g.__rihlaLastSweep ?? 0) < 5 * 60_000) return;
   g.__rihlaLastSweep = Date.now();
-  await sweep().catch((e) => console.error("sweep failed", e));
+  try {
+    await sweep();
+  } catch (e) {
+    // a sleeping or just-resumed database drops the first connection: wait a moment and try once more
+    if (!isTransientDbError(e)) return void console.error("sweep failed", e);
+    await new Promise((r) => setTimeout(r, 2_000));
+    await sweep().catch((e2) => console.error("sweep failed", e2));
+  }
+}
+
+const TRANSIENT = ["CONNECT_TIMEOUT", "CONNECTION_CLOSED", "CONNECTION_ENDED", "ETIMEDOUT", "ECONNRESET"];
+function isTransientDbError(e: unknown): boolean {
+  for (let x: unknown = e, i = 0; x && i < 4; i++, x = (x as { cause?: unknown }).cause) {
+    const code = (x as { code?: unknown }).code;
+    if (typeof code === "string" && TRANSIENT.includes(code)) return true;
+  }
+  return false;
 }
