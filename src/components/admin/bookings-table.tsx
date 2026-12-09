@@ -4,6 +4,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { bookingNo, formatDate, formatSAR, formatTime } from "@/lib/format";
 import type { TableBooking } from "@/lib/admin-data";
 import { StatusBadge } from "@/components/site/booking-summary";
+import { deleteBlockReason } from "@/lib/booking-delete";
 
 const t = getDictionary("ar");
 
@@ -19,7 +20,7 @@ const Phone = ({ n }: { n?: string | null }) =>
 /** Bookings, one piece of information per column */
 export type AmountsView = "both" | "net" | "gross";
 
-export function BookingsTable({ rows, empty = "لا توجد حجوزات.", amounts = "both" }: { rows: TableBooking[]; empty?: string; amounts?: AmountsView }) {
+export function BookingsTable({ rows, empty = "لا توجد حجوزات.", amounts = "both", selectable = false }: { rows: TableBooking[]; empty?: string; amounts?: AmountsView; /** a checkbox per row, to delete bookings (inside <BookingsDelete>) */ selectable?: boolean }) {
   const net = amounts !== "gross";
   const gross = amounts !== "net";
   if (!rows.length) return <p className="p-8 text-center text-muted">{empty}</p>;
@@ -30,6 +31,7 @@ export function BookingsTable({ rows, empty = "لا توجد حجوزات.", amo
       <table className="w-full text-sm" data-testid="bookings-table">
         <thead className="text-muted text-start">
           <tr className="border-b border-line">
+            {selectable && <th className={th} aria-label="تحديد" />}
             <th className={th}>رقم الحجز</th>
             <th className={th}>التاريخ</th>
             <th className={th}>الوقت</th>
@@ -49,6 +51,14 @@ export function BookingsTable({ rows, empty = "لا توجد حجوزات.", amo
         <tbody className="divide-y divide-line">
           {rows.map((b) => (
             <tr key={b.id} className="hover:bg-stone/60">
+              {selectable && (
+                <td className={td}>
+                  {(() => {
+                    const why = deleteBlockReason(b);
+                    return <input type="checkbox" name="ids" value={b.id} disabled={!!why} title={why ?? undefined} aria-label={`تحديد ${bookingNo(b.number)}`} className="size-4 accent-[var(--color-danger,#b42318)] disabled:opacity-30" />;
+                  })()}
+                </td>
+              )}
               <td className={td}>
                 <Link href={`/admin/bookings/${b.ref}`} className="font-display font-semibold text-sign hover:underline whitespace-nowrap" dir="ltr">
                   {bookingNo(b.number)}
