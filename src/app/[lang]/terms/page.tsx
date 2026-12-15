@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 import { getLocale } from "@/i18n/server";
 import { Suspense } from "react";
 import { getDictionary, type Locale } from "@/i18n/dictionaries";
@@ -30,7 +31,7 @@ const TERMS = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
-  return { title: getDictionary(lang).terms.title };
+  return { title: getDictionary(lang).terms.title, alternates: pageAlternates(lang, "/terms") };
 }
 
 export default async function TermsPage() {

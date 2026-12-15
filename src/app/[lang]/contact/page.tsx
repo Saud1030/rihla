@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 import { Suspense } from "react";
 import { getLocale } from "@/i18n/server";
 import { getDictionary, type Dictionary, type Locale } from "@/i18n/dictionaries";
@@ -8,7 +9,7 @@ import { ContactForm } from "@/components/site/contact-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
-  return { title: getDictionary(lang).contact.title };
+  return { title: getDictionary(lang).contact.title, alternates: pageAlternates(lang, "/contact") };
 }
 
 export default async function ContactPage() {
