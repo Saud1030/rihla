@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -18,6 +19,34 @@ import { PersonIcon, BagIcon, WhatsAppIcon, PhoneIcon } from "@/components/icons
 import { waLink } from "@/components/site/whatsapp-fab";
 import { ScrollReveal } from "@/components/site/scroll-reveal";
 import { ReviewsSection } from "@/components/site/reviews-section";
+import { pageAlternates, jsonLd } from "@/lib/seo";
+import { companyDetails } from "@/lib/company";
+import { site } from "@/config/site";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getLocale();
+  return { alternates: pageAlternates(lang) };
+}
+
+/** Tells Google what the business is (name, logo, phone, address, the cities it serves) */
+async function HomeJsonLd({ lang }: { lang: Locale }) {
+  const c = await companyDetails(lang);
+  const t = getDictionary(lang);
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: c.name,
+    description: t.meta.description,
+    url: `${site.url}/${lang}`,
+    inLanguage: lang,
+    ...(c.logoUrl ? { logo: `${site.url}${c.logoUrl}`, image: `${site.url}${c.logoUrl}` } : {}),
+    ...(c.phone ? { telephone: c.phone } : {}),
+    ...(c.email ? { email: c.email } : {}),
+    ...(c.address ? { address: { "@type": "PostalAddress", streetAddress: c.address, addressCountry: "SA" } } : {}),
+    areaServed: ["Jeddah", "Makkah", "Madinah"].map((name) => ({ "@type": "City", name })),
+  };
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />;
+}
 
 export default async function HomePage() {
   const lang = await getLocale();
@@ -27,6 +56,9 @@ export default async function HomePage() {
     <>
       {/* Hero, with an optional background image set in the admin panel */}
       <ScrollReveal />
+      <Suspense fallback={null}>
+        <HomeJsonLd lang={lang} />
+      </Suspense>
       <section className="hero-enter relative isolate overflow-hidden bg-paper border-b border-line">
         <Suspense fallback={null}>
           <HeroBackground lang={lang} />
