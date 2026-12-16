@@ -1,4 +1,5 @@
 import { gdriveDue } from "./gdrive";
+import { syncOutlook } from "./outlook";
 import "server-only";
 import { afterTripPayments } from "./packages";
 import { and, eq, sql } from "drizzle-orm";
@@ -36,6 +37,8 @@ export async function sweep() {
   await retryDue();
   // the scheduled Google Drive report (its own errors are kept for the admin page)
   await gdriveDue().catch(() => {});
+  // new emails from the connected Outlook mailbox (does nothing until the owner connects it)
+  await syncOutlook().catch((e) => console.error("outlook sync failed", e));
 }
 
 /**

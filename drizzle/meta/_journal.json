@@ -239,6 +239,13 @@
       "when": 1795283244162,
       "tag": "0033_remove_gateway_name",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797444415067,
+      "tag": "0034_inbound_emails",
+      "breakpoints": true
     }
   ]
 }

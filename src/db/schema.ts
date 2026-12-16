@@ -491,6 +491,27 @@ export const cityHourlyPrices = pgTable(
   (t) => [uniqueIndex("city_hourly_prices_uq").on(t.city, t.vehicleId, t.hours)],
 );
 
+/** Emails read from the company Outlook mailbox (Admin -> Outlook); a staff member turns a booking request into a booking by hand */
+export const inboundEmails = pgTable(
+  "inbound_emails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Microsoft Graph message id, so the same email is never saved twice */
+    messageId: text("message_id").notNull().unique(),
+    fromName: text("from_name").notNull().default(""),
+    fromEmail: text("from_email").notNull(),
+    subject: text("subject").notNull().default(""),
+    preview: text("preview").notNull().default(""),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    /** booking = looks like a trip request, inquiry = a question, other = everything else */
+    kind: text("kind").notNull().default("other"),
+    /** new -> handled (a booking was made or a reply sent) or ignored */
+    status: text("status").notNull().default("new"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("inbound_emails_status_idx").on(t.status, t.receivedAt)],
+);
+
 /** Simple key/value store for editable site settings */
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
