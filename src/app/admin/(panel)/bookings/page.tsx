@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireSection } from "@/lib/auth";
+import { BookingsDelete } from "@/components/admin/bookings-delete";
 import {
   bookingCountsByStatus,
   listBookings,
@@ -36,7 +37,7 @@ async function Bookings({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireSection("bookings");
+  const session = await requireSection("bookings");
   const sp = await searchParams;
   const filters: BookingFilters = parseBookingFilters(sp);
   const amounts: AmountsView = sp.amounts === "net" || sp.amounts === "gross" ? sp.amounts : "both";
@@ -309,9 +310,17 @@ async function Bookings({
       <p className="text-sm text-muted tabular">
         {formatNumber(total, "ar")} حجز
       </p>
-      <Card>
-        <BookingsTable rows={rows} amounts={amounts} />
-      </Card>
+      {session.role === "owner" ? (
+        <BookingsDelete>
+          <Card>
+            <BookingsTable rows={rows} amounts={amounts} selectable />
+          </Card>
+        </BookingsDelete>
+      ) : (
+        <Card>
+          <BookingsTable rows={rows} amounts={amounts} />
+        </Card>
+      )}
       <Pager page={page} pages={pages} href={(p) => qs({ page: p })} />
     </div>
   );
