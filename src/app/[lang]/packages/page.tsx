@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { pageAlternates } from "@/lib/seo";
+import Link from "next/link";
 import { Suspense } from "react";
 import { getLocale } from "@/i18n/server";
 import { getDictionary, type Dictionary, type Locale } from "@/i18n/dictionaries";
+import { getCities } from "@/lib/catalog";
 import { activePackages } from "@/lib/packages";
 import { packageView } from "@/lib/package-view";
 import { packageImages } from "@/lib/package-images";
+import { packageCities } from "@/lib/package-places";
+import { formatSAR } from "@/lib/format";
 import { PackageCard } from "@/components/site/package-card";
+import { PackageBrowser, type FilterGroup } from "@/components/site/package-browser";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
@@ -17,26 +22,74 @@ export default async function PackagesPage() {
   const lang = await getLocale();
   const t = getDictionary(lang);
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-3xl md:text-4xl font-semibold">{t.packages.title}</h1>
-      <p className="mt-2 text-muted">{t.packages.lead}</p>
-      <Suspense fallback={<div className="mt-8 h-96 rounded-xl bg-paper border border-line" />}>
-        <List lang={lang} t={t} />
+    <div className="mx-auto max-w-7xl px-4 py-6">
+      <nav aria-label={t.packages.path} className="mb-5 text-sm text-muted">
+        <ol className="flex items-center gap-2">
+          <li>
+            <Link href={`/${lang}`} className="hover:text-ink hover:underline">
+              {t.nav.home}
+            </Link>
+          </li>
+          <li aria-hidden>{lang === "ar" ? "‹" : "›"}</li>
+          <li aria-current="page">{t.packages.title}</li>
+        </ol>
+      </nav>
+      <Suspense fallback={<div className="h-[34rem] rounded-3xl bg-paper" />}>
+        <Content lang={lang} t={t} />
       </Suspense>
     </div>
   );
 }
 
-async function List({ lang, t }: { lang: Locale; t: Dictionary }) {
-  const rows = await activePackages();
-  if (!rows.length) return <p className="mt-8 text-muted">{t.packages.none}</p>;
-  const photos = await packageImages(rows.map((p) => p.id));
-  const views = await Promise.all(rows.map((p) => packageView(p, lang, (photos.get(p.id) ?? []).map((i) => i.url))));
+/** price steps with VAT, in halalas */
+const STEPS = [150_000, 250_000];
+
+async function Content({ lang, t }: { lang: Locale; t: Dictionary }) {
+  const [rows, cities] = await Promise.all([activePackages(), getCities()]);
+  const photos = rows.length ? await packageImages(rows.map((p) => p.id)) : new Map<number, { url: string }[]>();
+  const list = await Promise.all(
+    rows.map(async (r) => ({ v: await packageView(r, lang, (photos.get(r.id) ?? []).map((i) => i.url)), cities: packageCities(`${r.nameAr} ${r.nameEn}`, cities), car: r.vehicleId })),
+  );
+  const cover = list.find((x) => x.v.images[0])?.v.images[0];
+  const T = t.packages;
+
+  const cars = new Map(list.filter((x) => x.v.vehicle).map((x) => [String(x.car), x.v.vehicle!.name]));
+  const level = (total: number) => String(STEPS.filter((s) => total > s).length);
+  const [a, b] = STEPS.map((s) => formatSAR(s, lang));
+  const levels = [T.under.replace("{a}", a), T.between.replace("{a}", a).replace("{b}", b), T.over.replace("{b}", b)];
+  // a filter with fewer than two choices has nothing to choose
+  const groups: FilterGroup[] = [
+    { key: "city", title: T.destination, options: cities.filter((c) => list.some((x) => x.cities.includes(c.slug))).map((c) => ({ value: c.slug, label: lang === "ar" ? c.nameAr : c.nameEn })) },
+    { key: "car", title: T.car, options: [...cars].map(([value, label]) => ({ value, label })) },
+    { key: "price", title: T.price, options: levels.map((label, i) => ({ value: String(i), label })).filter((o) => list.some((x) => level(x.v.total) === o.value)) },
+  ].filter((g) => g.options.length > 1);
+
   return (
-    <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="package-list" data-reveal-items>
-      {views.map((p) => (
-        <PackageCard key={p.id} p={p} lang={lang} t={t} />
-      ))}
-    </ul>
+    <>
+      <header className="relative isolate flex min-h-[22rem] flex-col justify-end overflow-hidden rounded-3xl bg-[#0a0908] p-6 text-white md:min-h-[34rem] md:p-12" data-testid="packages-hero">
+        {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded photo or the site's own skyline */}
+        <img src={cover ?? "/hero/skyline-dark-2560.webp"} alt="" fetchPriority="high" className="absolute inset-0 -z-10 size-full object-cover" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+        <h1 className="max-w-[14ch] text-4xl font-bold leading-tight sm:text-5xl md:text-7xl">{T.heroTitle}</h1>
+        <p className="mt-4 text-lg font-semibold md:text-xl">{T.lead}</p>
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-2 bg-amber" />
+      </header>
+      <div className="mt-12">
+        {list.length ? (
+          <PackageBrowser
+            lang={lang}
+            groups={groups}
+            labels={{ options: T.options, clear: T.clear, hide: T.hideFilters, show: T.showFilters, search: T.search, all: T.any, more: T.more, less: T.less, none: T.noMatch, shown: T.shown, load: T.loadMore }}
+            items={list.map((x) => ({
+              id: x.v.id,
+              tags: [...x.cities.map((c) => `city:${c}`), `car:${x.car}`, `price:${level(x.v.total)}`],
+              card: <PackageCard p={x.v} cities={x.cities} lang={lang} t={t} />,
+            }))}
+          />
+        ) : (
+          <p className="text-muted">{T.none}</p>
+        )}
+      </div>
+    </>
   );
 }

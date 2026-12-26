@@ -4,7 +4,7 @@ import Image from "next/image";
 import { Suspense } from "react";
 import { getLocale } from "@/i18n/server";
 import { getDictionary, type Dictionary, type Locale } from "@/i18n/dictionaries";
-import { getHomeBanners, getSettings, getVehicles } from "@/lib/catalog";
+import { getCities, getHomeBanners, getSettings, getVehicles } from "@/lib/catalog";
 import { BannerSlider } from "@/components/site/banner-slider";
 import { localLink } from "@/lib/ready-banners";
 import { pickVideos, promoVideoVersions } from "@/lib/promo-video";
@@ -25,6 +25,7 @@ import { site } from "@/config/site";
 import { featuredPackages } from "@/lib/packages";
 import { packageView } from "@/lib/package-view";
 import { packageImages } from "@/lib/package-images";
+import { packageCities } from "@/lib/package-places";
 import { PackageCard } from "@/components/site/package-card";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -196,7 +197,7 @@ function SearchFormSkeleton() {
 async function FeaturedPackages({ lang, t }: { lang: Locale; t: Dictionary }) {
   const top = await featuredPackages(3);
   if (!top.length) return null;
-  const photos = await packageImages(top.map((x) => x.p.id));
+  const [photos, cities] = await Promise.all([packageImages(top.map((x) => x.p.id)), getCities()]);
   const views = await Promise.all(top.map((x) => packageView(x.p, lang, (photos.get(x.p.id) ?? []).map((i) => i.url))));
   return (
     <section className="mx-auto max-w-7xl px-4 pt-16" data-testid="featured-packages">
@@ -211,7 +212,9 @@ async function FeaturedPackages({ lang, t }: { lang: Locale; t: Dictionary }) {
       </div>
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-reveal-items>
         {views.map((p, i) => (
-          <PackageCard key={p.id} p={p} lang={lang} t={t} title="h3" maxLines={4} badge={i === 0 && top[0].booked > 0 ? t.packages.topBooked : undefined} />
+          <li key={p.id}>
+            <PackageCard p={p} cities={packageCities(`${top[i].p.nameAr} ${top[i].p.nameEn}`, cities)} lang={lang} t={t} title="h3" badge={i === 0 && top[0].booked > 0 ? t.packages.topBooked : undefined} />
+          </li>
         ))}
       </ul>
     </section>

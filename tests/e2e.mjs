@@ -516,7 +516,7 @@ if (!ONLY || ONLY === "ux") {
     const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
     const ref = sql("select ref from bookings where status='pending_payment' limit 1");
     const paid = sql("select ref from bookings where status in ('paid','confirmed') limit 1");
-    const pages = ["/ar", "/en", "/ar/routes", "/ar/routes/makkah-madinah", "/ar/trip?from=riyadh-airport&to=at-turaif", `/ar/checkout/${ref}`, `/ar/booking/${paid}`, "/ar/booking", "/ar/fleet", "/admin/login"];
+    const pages = ["/ar", "/en", "/ar/routes", "/ar/routes/makkah-madinah", "/ar/trip?from=riyadh-airport&to=at-turaif", `/ar/checkout/${ref}`, `/ar/booking/${paid}`, "/ar/booking", "/ar/fleet", "/ar/packages", "/admin/login"];
     const problems = [];
     for (const p of pages) {
       await page.goto(BASE + p, { waitUntil: "networkidle" });
@@ -551,7 +551,7 @@ if (!ONLY || ONLY === "ux") {
     const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
     const ref = sql("select ref from bookings where status='pending_payment' limit 1");
     const problems = [];
-    for (const p of ["/ar", "/en", "/ar/routes", "/ar/routes/makkah-madinah", `/ar/checkout/${ref}`, "/ar/fleet", "/ar/contact"]) {
+    for (const p of ["/ar", "/en", "/ar/routes", "/ar/routes/makkah-madinah", `/ar/checkout/${ref}`, "/ar/fleet", "/ar/packages", "/ar/contact"]) {
       await dp.goto(BASE + p, { waitUntil: "networkidle" });
       await dp.evaluate(() => document.querySelectorAll("[data-reveal],[data-reveal-items]").forEach((e) => e.setAttribute("data-shown", "")));
       await dp.waitForTimeout(1000);
@@ -1763,7 +1763,6 @@ if (!ONLY || ONLY === "features") {
       sql(`update bookings set package_id=${ids[3]}, status='paid' where ref='${ref}'`);
       eq((await names()).join("|"), "باقة مميزة 4|باقة مميزة 1|باقة مميزة 2", "the booked one leads");
       eq(await page.locator(`[data-package="${ids[3]}"]`).getByText("الأكثر حجزًا").count(), 1, "badge");
-      eq(await page.locator(`[data-package="${ids[3]}"] ul li`).count(), 4, "short list of features");
       await page.locator(`[data-package="${ids[0]}"]`).getByRole("link").click();
       await page.waitForURL(new RegExp(`/ar/packages/${ids[0]}$`), { waitUntil: "commit" });
     } finally {
@@ -1773,6 +1772,49 @@ if (!ONLY || ONLY === "features") {
     eq((await names()).length, 0, "nothing without packages");
     if (saved) sql(`update packages set active=true where id in (${saved})`);
     await touchCache();
+  });
+  await check("packages page: filters by destination, car and price beside the cards; clear all; load more; hidden behind a button on phones", async () => {
+    const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
+    sql("update packages set active=false");
+    const [v1, v2] = sql("select id from vehicles order by id limit 2").split("\n");
+    sql(`insert into packages(name_ar, name_en, price, vehicle_id, sort_order) values ('باقة العلا تجربة','x',300000,${v1},1), ('باقة بوليفارد الرياض','x',100000,${v2},2), ('باقة مكة إلى الطائف','x',160000,${v1},3)`);
+    sql(`insert into packages(name_ar, name_en, price, vehicle_id, sort_order) select 'باقة جدة ' || n, 'x', 100000, ${v2}, 10 + n from generate_series(1, 8) n`);
+    try {
+      await touchCache();
+      await page.goto(`${BASE}/ar/packages`, { waitUntil: "networkidle" });
+      const list = page.getByTestId("package-list").locator("h2");
+      const count = () => page.getByTestId("package-count").textContent();
+      eq(await list.count(), 9, "nine at first"); eq(await count(), "عرض ٩ من أصل ١١ باقة", "count");
+      await page.getByRole("button", { name: "تحميل المزيد" }).click();
+      eq(await list.count(), 11, "the rest");
+      const f = page.getByTestId("package-filters");
+      await f.getByLabel("الطائف").check();
+      eq((await list.allTextContents()).join("|"), "باقة مكة إلى الطائف", "Taif");
+      await f.getByLabel("الرياض").check();
+      eq(await list.count(), 2, "Taif or Riyadh (the Boulevard one has it in its name)");
+      await f.getByLabel("حتى").check();
+      eq((await list.allTextContents()).join("|"), "باقة بوليفارد الرياض", "and the cheap ones only");
+      await f.getByLabel("أكثر من").check(); await f.getByLabel("حتى").uncheck();
+      await page.getByText("لا توجد باقة بهذه الاختيارات").waitFor();
+      await page.getByRole("button", { name: "مسح الكل" }).click();
+      eq(await count(), "عرض ٩ من أصل ١١ باقة", "cleared");
+      await page.getByTestId("toggle-filters").click();
+      assert(!(await f.isVisible()), "hidden on demand");
+      const pctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const p = await pctx.newPage();
+      await p.goto(`${BASE}/en/packages`, { waitUntil: "networkidle" });
+      assert(!(await p.getByTestId("package-filters").isVisible()), "closed on phones");
+      await p.getByTestId("toggle-filters").click();
+      assert(await p.getByTestId("package-filters").isVisible(), "opens");
+      eq(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "nothing sticks out");
+      await p.getByTestId("package-list").getByRole("link").first().click();
+      await p.waitForURL(/\/en\/packages\/\d+$/, { waitUntil: "commit" });
+      await pctx.close();
+    } finally {
+      sql("delete from packages where active");
+      if (saved) sql(`update packages set active=true where id in (${saved})`);
+      await touchCache();
+    }
   });
   await check("contact page: WhatsApp, phone and email links; empty message is refused; message opens WhatsApp", async () => {
     await page.goto(`${BASE}/ar/contact`, { waitUntil: "networkidle" });
