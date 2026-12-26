@@ -23,4 +23,4 @@ npm run build && npx next start -p 3001   # الموقع
 npx playwright install chromium && BASE=http://localhost:3001 npm run test:e2e
 ```
 
-لتشغيل قسم واحد: `ONLY=pay npm run test:e2e` (الأقسام: flow, pay, security, admin, ux, features).
+لتشغيل قسم واحد: `ONLY=flow npm run test:e2e` (الأقسام: flow, security, admin, ux, features, drivers, prices, join).

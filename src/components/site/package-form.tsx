@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import type { Dictionary, Locale } from "@/i18n/dictionaries";
 import type { PackageFormState } from "@/app/actions/package";
 import { MorphButton } from "@/components/morph-button";
@@ -9,6 +9,7 @@ import { LockIcon } from "@/components/icons";
 import { formatDate, formatTime } from "@/lib/format";
 import { farEnough } from "@/lib/lead-time";
 import { useEarliest } from "./use-earliest";
+import { useTyped } from "./use-typed";
 import { PhoneCountryField, type CountryOption } from "./phone-country-field";
 
 type Props = {
@@ -29,8 +30,8 @@ export function PackageForm({ lang, t, action, minDate, maxDate, maxPassengers, 
   const v = state.values ?? {};
   const E = t.form.errors;
   const err = (k: string) => !!state.errors?.[k as keyof NonNullable<PackageFormState["errors"]>];
-  const [date, setDate] = useState(v.date ?? "");
-  const [time, setTime] = useState(v.time ?? "");
+  const [date, setDate, dateRef] = useTyped(v.date ?? "");
+  const [time, setTime, timeRef] = useTyped(v.time ?? "");
   const earliest = useEarliest(leadHours);
   const tooSoon = !!earliest && !!date && /^\d\d:\d\d$/.test(time) && !farEnough(date, time, earliest);
   const field = (name: string, label: string, input: React.ReactNode, error?: string, hint?: string) => (
@@ -55,11 +56,11 @@ export function PackageForm({ lang, t, action, minDate, maxDate, maxPassengers, 
         </p>
       )}
       <div className="grid sm:grid-cols-2 gap-4">
-        {field("date", t.form.date, <input type="date" min={earliest && earliest.date > minDate ? earliest.date : minDate} max={maxDate} value={date} onChange={(e) => setDate(e.target.value)} required className="field" {...a11y("date")} />, E.date)}
+        {field("date", t.form.date, <input ref={dateRef} type="date" min={earliest && earliest.date > minDate ? earliest.date : minDate} max={maxDate} value={date} onChange={(e) => setDate(e.target.value)} required className="field" {...a11y("date")} />, E.date)}
         {field(
           "time",
           t.form.time,
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required className="field" {...a11y("time")} />,
+          <input ref={timeRef} type="time" value={time} onChange={(e) => setTime(e.target.value)} required className="field" {...a11y("time")} />,
           state.tooSoon || tooSoon ? E.tooSoon.replace("{hours}", String(state.tooSoon ?? leadHours)) : E.time,
         )}
       </div>

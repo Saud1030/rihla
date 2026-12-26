@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTyped } from "./use-typed";
 import { formatDate, formatTime } from "@/lib/format";
 import { farEnough } from "@/lib/lead-time";
 import { useEarliest } from "./use-earliest";
@@ -111,8 +112,8 @@ export function SignSearch({
   const [city, setCity] = useState("");
   const setLeg = (i: number, patch: Partial<Leg>) => setLegs((list) => list.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const [hours, setHours] = useState<10 | 12 | 24>(10);
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
+  const [date, setDate, dateRef] = useTyped("");
+  const [time, setTime, timeRef] = useTyped<HTMLSelectElement>("");
   // full day or more: the customer picks the dates, from - to (each day is 24 hours from the pickup time)
   const [endDate, setEndDate] = useState("");
   const fullDays = mode === "hourly" && hours === 24;
@@ -729,6 +730,7 @@ export function SignSearch({
         <label className="block min-w-0 self-start">
           <span className="block text-sm text-white/85 mb-1">{L.date}</span>
           <input
+            ref={dateRef}
             type="date"
             name="date"
             min={dayMin}
@@ -760,6 +762,7 @@ export function SignSearch({
         <label className="block min-w-0 self-start">
           <span className="block text-sm text-white/85 mb-1">{L.time}</span>
           <select
+            ref={timeRef}
             name="time"
             value={time}
             onChange={(e) => {

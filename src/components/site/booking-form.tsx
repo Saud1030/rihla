@@ -14,6 +14,7 @@ import { addToClock, formatEnd, isClock } from "@/lib/timespan";
 import { farEnough } from "@/lib/lead-time";
 import { adjustPrice, type PriceRules } from "@/lib/price-rules";
 import { useEarliest } from "./use-earliest";
+import { useTyped } from "./use-typed";
 import { PhoneCountryField, type CountryOption } from "./phone-country-field";
 
 export type FormTrip = {
@@ -63,14 +64,14 @@ export function BookingForm({ lang, t, trips, initialTripId, vat, hidden = {}, d
   const { currency, usdRate } = useCurrency();
   const [state, formAction, pending] = useActionState(action, {});
   const v = state.values ?? {};
-  const [tripId, setTripId] = useState<string>(v.tripId || initialTripId);
+  const [tripId, setTripId, tripRef] = useTyped<HTMLDivElement>(v.tripId || initialTripId, (el) => el.querySelector<HTMLInputElement>("input:checked")?.value);
   const trip = trips.find((x) => x.id === tripId) ?? trips[0];
   // promo code (checked on the server when "apply" is pressed, and again when the booking is sent)
   const [promoText, setPromoText] = useState(v.promo ?? "");
   const [promo, setPromo] = useState<{ code: string; percent: number } | null>(null);
   const [promoMsg, setPromoMsg] = useState<"ok" | "bad" | null>(null);
   const [checking, setChecking] = useState(false);
-  const [date, setDate] = useState(v.date ?? initialDate);
+  const [date, setDate, dateRef] = useTyped(v.date ?? initialDate);
   // season increase / offer discount for the chosen day, then the promo code on what is left
   const adjusted = adjustPrice(trip.price, date, rules, trip.cities);
   const discount = promo ? Math.round((adjusted.price * promo.percent) / 100) : 0;
@@ -91,7 +92,7 @@ export function BookingForm({ lang, t, trips, initialTripId, vat, hidden = {}, d
   }
   const err = (k: string) => !!state.errors?.[k as keyof NonNullable<BookingFormState["errors"]>];
   const E = t.form.errors;
-  const [time, setTime] = useState(v.time ?? initialTime);
+  const [time, setTime, timeRef] = useTyped(v.time ?? initialTime);
   const earliest = useEarliest(leadHours);
   const earliestText = earliest ? `${formatDate(earliest.date, lang)} - ${formatTime(earliest.time, lang)}` : "";
   const tooSoon = !!earliest && !!date && isClock(time) && !farEnough(date, time, earliest);
@@ -128,7 +129,7 @@ export function BookingForm({ lang, t, trips, initialTripId, vat, hidden = {}, d
           <legend className="text-xl font-semibold mb-1">{t.route.chooseVehicle}</legend>
           {vat.rateBp > 0 && <p className="text-sm text-muted mb-4">{vatNote(vat, lang)}</p>}
           {/* the cars as small squares: two to a row on phones, four on wider screens */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="radiogroup" data-testid="vehicle-grid">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" ref={tripRef} role="radiogroup" data-testid="vehicle-grid">
             {trips.map((x) => {
               const active = x.id === trip.id;
               return (
@@ -202,13 +203,13 @@ export function BookingForm({ lang, t, trips, initialTripId, vat, hidden = {}, d
             {field(
               "date",
               t.form.date,
-              <input type="date" min={earliest && earliest.date > minDate ? earliest.date : minDate} max={maxDate} value={date} onChange={(e) => setDate(e.target.value)} required className="field" {...a11y("date")} />,
+              <input ref={dateRef} type="date" min={earliest && earliest.date > minDate ? earliest.date : minDate} max={maxDate} value={date} onChange={(e) => setDate(e.target.value)} required className="field" {...a11y("date")} />,
               E.date,
             )}
             {field(
               "time",
               t.form.time,
-              <input type="time" value={time} min={earliest && date === earliest.date ? earliest.time : undefined} onChange={(e) => setTime(e.target.value)} required className="field" {...a11y("time")} />,
+              <input ref={timeRef} type="time" value={time} min={earliest && date === earliest.date ? earliest.time : undefined} onChange={(e) => setTime(e.target.value)} required className="field" {...a11y("time")} />,
               state.tooSoon != null ? E.tooSoon.replace("{hours}", formatNumber(state.tooSoon, lang)) : E.time,
             )}
             {leadHours > 0 && earliest && (
