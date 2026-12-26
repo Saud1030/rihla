@@ -14,6 +14,8 @@ import { getBrand } from "@/lib/brand";
 import { getUsdRate } from "@/lib/catalog";
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
+import { legalDetails } from "@/lib/legal";
+import { legalText } from "@/i18n/legal";
 import { NoticeBar } from "@/components/site/notice-bar";
 import { ChatLauncher } from "@/components/site/chat-launcher";
 import { CurrencyProvider } from "@/components/site/currency-context";
@@ -50,11 +52,15 @@ async function BrandShell({ lang, children }: { lang: Locale; children: React.Re
     <CurrencyProvider usdRate={usdRate}>
       <style>{brand.css}</style>
       {/* printing a voucher or an invoice prints the page content only */}
-      <div className="contents print:hidden">
+      <a href="#content" className="skip-link print:hidden">
+        {legalText(lang).skip}
+      </a>
+      {/* the whole top block stays in place while the page scrolls */}
+      <div className="site-top print:hidden" data-testid="site-top">
         <NoticeBar lang={lang} />
-        <SiteHeader lang={lang} t={t} brand={brand} packages={(await activePackages()).length > 0} />
+        <SiteHeader lang={lang} t={t} brand={brand} legal={await legalDetails(lang)} packages={(await activePackages()).length > 0} />
       </div>
-      <main className="flex-1">{children}</main>
+      <main id="content" className="flex-1">{children}</main>
       <div className="contents print:hidden">
         <SiteFooter lang={lang} t={t} brand={brand} />
         <ChatLauncher lang={lang} t={t} />

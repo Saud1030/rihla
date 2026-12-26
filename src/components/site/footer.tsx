@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/catalog";
 import { contactHref, footerImg, parseFooter, pick, type FooterConfig, type FooterItem } from "@/lib/footer";
 import { ChatIcon, MailIcon, PhoneIcon, PinIcon, WhatsAppIcon } from "@/components/icons";
 import { OpenChatButton } from "./open-chat-button";
+import { FooterLegal } from "./legal-parts";
 
 async function FooterContact({ lang, t }: { lang: Locale; t: Dictionary }) {
   const s = await getSettings();
@@ -166,7 +167,7 @@ function CustomFooter({ cfg, lang, brand, about, rights }: { cfg: FooterConfig; 
   const cols = cfg.columns.filter((c) => pick(c.title, lang) || c.items.length);
   return (
     <footer className="bg-sign-deep text-white mt-20" data-testid="custom-footer">
-      <div className="mx-auto max-w-6xl px-4">
+      <div className="mx-auto max-w-7xl px-4">
         {cfg.help.on && (pick(cfg.help.title, lang) || pick(cfg.help.button, lang)) && (
           <div className="pt-8">
             <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-amber/25 bg-white/[0.04] p-5 sm:p-6" data-testid="footer-help">
@@ -219,8 +220,11 @@ function CustomFooter({ cfg, lang, brand, about, rights }: { cfg: FooterConfig; 
           </ul>
         )}
       </div>
+      <Suspense fallback={null}>
+        <FooterLegal lang={lang} />
+      </Suspense>
       <div className="border-t border-white/10">
-        <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-white/60">{rights}</p>
+        <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-white/60">{rights}</p>
       </div>
     </footer>
   );
@@ -229,7 +233,7 @@ function CustomFooter({ cfg, lang, brand, about, rights }: { cfg: FooterConfig; 
 function SimpleFooter({ lang, t, brand }: { lang: Locale; t: Dictionary; brand: Brand }) {
   return (
     <footer className="bg-sign-deep text-white mt-20">
-      <div className="mx-auto max-w-6xl px-4 py-12 grid gap-10 md:grid-cols-3">
+      <div className="mx-auto max-w-7xl px-4 py-12 grid gap-10 md:grid-cols-3">
         <div>
           <p className="font-display text-lg font-medium">{brand.name[lang]}</p>
           <Suspense fallback={<p className="text-sm text-white/70 mt-2 max-w-xs">{t.meta.description}</p>}>
@@ -243,8 +247,11 @@ function SimpleFooter({ lang, t, brand }: { lang: Locale; t: Dictionary; brand: 
           <FooterContact lang={lang} t={t} />
         </Suspense>
       </div>
+      <Suspense fallback={null}>
+        <FooterLegal lang={lang} />
+      </Suspense>
       <div className="border-t border-white/10">
-        <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-white/60">
+        <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-white/60">
           <Suspense fallback={`${t.footer.rights} ${brand.name[lang]}`}>
             <FooterRights lang={lang} t={t} brand={brand} />
           </Suspense>

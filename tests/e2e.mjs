@@ -522,10 +522,8 @@ if (!ONLY || ONLY === "ux") {
     assert(/rgb\((\d+), (\d+), (\d+)\)/.exec(bg).slice(1).every((n) => Number(n) < 60), "dark page background: " + bg);
     await dp.goto(BASE + "/ar/fleet", { waitUntil: "networkidle" });
     eq(await dp.evaluate(() => document.documentElement.dataset.theme), "dark", "remembered on the next page");
-    // the glass menu: the bead sits under the current page
-    const bead = await dp.locator("[data-testid=glass-nav]:visible [data-bead]").boundingBox();
-    const cur = await dp.locator("[data-testid=glass-nav]:visible a[aria-current=page]").boundingBox();
-    assert(bead && cur && Math.abs(bead.x - cur.x) < 4 && Math.abs(bead.width - cur.width) < 4, `bead ${JSON.stringify(bead)} vs ${JSON.stringify(cur)}`);
+    // the menu marks the current page
+    eq(await dp.locator("[data-testid=site-nav] a[aria-current=page]").getAttribute("href"), "/ar/fleet", "current page marked");
     const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
     const ref = sql("select ref from bookings where status='pending_payment' limit 1");
     const problems = [];
@@ -1292,11 +1290,11 @@ if (!ONLY || ONLY === "features") {
     eq(await imgs.count(), 2, "badge picture and the mada logo");
     eq((await page.request.get(BASE + (await imgs.first().getAttribute("src")))).status(), 200, "picture served");
     // links to the site's pages carry the language
-    eq(await ft.getByRole("link", { name: "الشروط والأحكام" }).getAttribute("href"), "/ar/terms", "page link");
+    eq(await ft.getByRole("link", { name: "الشروط والأحكام" }).first().getAttribute("href"), "/ar/terms", "page link");
     await page.goto(`${BASE}/en`, { waitUntil: "networkidle" });
     const en = await page.getByTestId("custom-footer").innerText();
     assert(en.includes("Our branches") && en.includes("Jeddah") && en.includes("Al Rawdah") && en.includes("Business verification"), "English: " + en);
-    eq(await page.getByTestId("custom-footer").getByRole("link", { name: "Terms" }).getAttribute("href"), "/en/terms", "English page link");
+    eq(await page.getByTestId("custom-footer").getByRole("link", { name: "Terms" }).first().getAttribute("href"), "/en/terms", "English page link");
     // the help strip: opens the chat when it's on the page, otherwise goes to the contact page
     await page.getByTestId("footer-help-button").click();
     if (await page.evaluate(() => document.documentElement.dataset.chat === "1")) await page.locator("#chat-panel").waitFor();
@@ -1649,13 +1647,80 @@ if (!ONLY || ONLY === "features") {
     assert((await page.textContent("main")).includes("الوصول المتوقع"), "arrival on booking page");
   });
   await check("top bar: Home first and Contact right after My booking (both languages)", async () => {
-    for (const [lang, labels] of [["ar", ["الرئيسية", "الرحلات والأسعار", "السيارات", "حجزي", "تواصل معنا"]], ["en", ["Home", "Routes & prices", "Vehicles", "My booking", "Contact"]]]) {
+    for (const [lang, labels] of [["ar", ["الرئيسية", "الرحلات والأسعار", "السيارات", "حجزي", "تواصل معنا", "عن الشركة"]], ["en", ["Home", "Routes & prices", "Vehicles", "My booking", "Contact", "About us"]]]) {
       await page.goto(`${BASE}/${lang}/fleet`, { waitUntil: "networkidle" });
-      const got = (await page.locator('header [data-testid=glass-nav]:visible nav a').allTextContents()).map((x) => x.trim());
+      const got = (await page.locator('[data-testid=site-nav]:visible a').allTextContents()).map((x) => x.trim());
       eq(JSON.stringify(got), JSON.stringify(labels), `${lang} nav`);
     }
-    await page.locator('header [data-testid=glass-nav]:visible nav a').first().click();
+    await page.locator('[data-testid=site-nav]:visible a').first().click();
     await page.waitForURL(/\/en$/, { waitUntil: "commit" });
+  });
+  await check("top bar stays in place while scrolling (computer and phone), nothing in it is cut off, and the phone menu opens and closes", async () => {
+    for (const [w, h] of [[1366, 800], [1280, 800], [820, 1100], [390, 844], [360, 700]]) {
+      for (const lang of ["ar", "en"]) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+        const p = await ctx.newPage();
+        await p.goto(`${BASE}/${lang}`, { waitUntil: "networkidle" });
+        await p.evaluate(() => window.scrollTo(0, 1200));
+        await p.waitForTimeout(200);
+        const m = await p.evaluate(() => {
+          const top = document.querySelector("[data-testid=site-top]");
+          const bg = getComputedStyle(document.querySelector(".site-header")).backgroundColor;
+          const out = [...top.querySelectorAll("a, button")].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).length;
+          return { y: top.getBoundingClientRect().top, scrolled: scrollY, bg, out, wide: document.documentElement.scrollWidth - innerWidth };
+        });
+        assert(m.scrolled > 500 && m.y === 0, `fixed at ${w} ${lang}: ${JSON.stringify(m)}`);
+        assert(/^rgb\(/.test(m.bg), `solid background: ${m.bg}`);
+        eq(m.out + Math.max(0, m.wide), 0, `nothing cut off at ${w} ${lang}`);
+        if (w < 1280) {
+          await p.getByTestId("menu-button").click();
+          assert(await p.getByTestId("mobile-menu").isVisible(), "menu open");
+          await p.keyboard.press("Escape");
+          assert(!(await p.getByTestId("mobile-menu").isVisible()), "Escape closes it");
+          await p.getByTestId("menu-button").click();
+          await p.getByTestId("mobile-menu").locator(`a[href="/${lang}/fleet"]`).click();
+          await p.waitForURL(`**/${lang}/fleet`);
+          assert(!(await p.getByTestId("mobile-menu").isVisible()), "closed on the new page");
+        }
+        await ctx.close();
+      }
+    }
+  });
+  await check("official details: hidden until filled, the licence number needs its category, then shown on top, in the footer, at home and on the complaints page", async () => {
+    const save = async (v) => {
+      await a.goto(`${BASE}/admin/settings`, { waitUntil: "networkidle" });
+      const f = a.getByTestId("legal-settings");
+      for (const [k, x] of Object.entries(v)) k === "tourism_category" ? await f.locator(`select[name=${k}]`).selectOption(x) : await f.locator(`input[name=${k}]`).fill(x);
+      await submit(a, "حفظ البيانات النظامية");
+    };
+    const saved = () => a.getByText("تم حفظ البيانات النظامية").waitFor();
+    await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" });
+    assert(!(await page.textContent("body")).includes("ترخيص وزارة السياحة"), "no licence claimed while empty");
+    await save({ tourism_license: "٧٣١٠٠٠٠١" });
+    await a.getByText("اختر فئة ترخيص السياحة").waitFor();
+    await save({ ecommerce_auth_url: "http://x.test", tourism_license: "" });
+    await a.waitForTimeout(500);
+    eq(sql("select count(*) from settings where key='ecommerce_auth_url' and value<>''"), "0", "a plain http link isn't saved");
+    await save({ tourism_license: "٧٣١٠٠٠٠١", tourism_category: "general", trade_name_ar: "شركة الاختبار", ecommerce_auth_url: "https://example.com/cert", complaint_reply_time_ar: "خلال يوم" });
+    await saved();
+    try {
+      await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" });
+      for (const id of ["official-strip", "official-details", "footer-legal"]) {
+        const x = await page.getByTestId(id).textContent();
+        assert(x.includes("73100001") && x.includes("خدمات سفر وسياحة عام") && x.includes("شركة الاختبار"), `${id}: ${x}`);
+      }
+      await page.goto(`${BASE}/en`, { waitUntil: "networkidle" });
+      assert((await page.getByTestId("official-strip").textContent()).includes("General Travel and Tourism Services"), "category in English");
+      await page.goto(`${BASE}/ar/complaints`, { waitUntil: "networkidle" });
+      const c = await page.textContent("main");
+      assert(c.includes("930") && c.includes("خلال يوم"), "tourism centre and reply time");
+      const cAr = await page.goto(`${BASE}/ar/privacy`); eq(cAr.status(), 200, "privacy page");
+      await page.goto(`${BASE}/ar/terms`, { waitUntil: "networkidle" });
+      eq(await page.locator("#cancellation").count() + await page.getByTestId("traveller-rights").count(), 2, "cancellation and rights in the terms");
+    } finally {
+      await save({ tourism_license: "", tourism_category: "", trade_name_ar: "", ecommerce_auth_url: "", complaint_reply_time_ar: "" });
+      await saved();
+    }
   });
   await check("contact page: WhatsApp, phone and email links; empty message is refused; message opens WhatsApp", async () => {
     await page.goto(`${BASE}/ar/contact`, { waitUntil: "networkidle" });
@@ -1992,7 +2057,7 @@ if (!ONLY || ONLY === "features") {
     eq(await preset.count(), 1, "the ready background");
     assert(await preset.locator("img.hero-preset-light").isVisible(), "the day picture in light mode");
     assert(!(await preset.locator("img.hero-preset-dark").isVisible()), "not the night one");
-    const img = await fetch(BASE + "/hero/saudi-dark-1280.webp");
+    const img = await fetch(BASE + "/hero/skyline-dark-1280.webp");
     eq(img.headers.get("content-type"), "image/webp", "served");
     await a.goto(`${BASE}/admin/banners`, { waitUntil: "networkidle" });
     await heroCard().locator('input[name="hero"]').setInputFiles({ name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<html>nope</html>") });

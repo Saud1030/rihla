@@ -22,6 +22,7 @@ import { ReviewsSection } from "@/components/site/reviews-section";
 import { pageAlternates, jsonLd } from "@/lib/seo";
 import { companyDetails } from "@/lib/company";
 import { site } from "@/config/site";
+import { OfficialDetails } from "@/components/site/legal-parts";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
@@ -65,7 +66,7 @@ export default async function HomePage() {
         </Suspense>
         {/* wide screens: the text on one side, the booking box as a tall panel on the left; phones: text, then the box */}
         <div
-          className={`relative mx-auto max-w-6xl px-4 py-8 md:py-12 grid gap-6 md:items-center md:gap-10 ${lang === "ar" ? "md:grid-cols-[minmax(0,1fr)_23rem]" : "md:grid-cols-[23rem_minmax(0,1fr)]"}`}
+          className={`relative mx-auto max-w-7xl px-4 py-8 md:py-12 grid gap-6 md:items-center md:gap-10 ${lang === "ar" ? "md:grid-cols-[minmax(0,1fr)_23rem]" : "md:grid-cols-[23rem_minmax(0,1fr)]"}`}
         >
           <Suspense
             fallback={
@@ -84,6 +85,18 @@ export default async function HomePage() {
             </Suspense>
           </div>
         </div>
+      </section>
+
+      {/* The three promises, right under the booking box */}
+      <section className="border-b border-line bg-paper">
+        <dl className="mx-auto grid max-w-7xl px-4 sm:grid-cols-3">
+          {t.home.trust.map((x) => (
+            <div key={x.t} className="border-b border-line py-4 last:border-b-0 sm:border-b-0 sm:border-s sm:px-6 sm:py-6 sm:first:border-s-0 sm:first:ps-0">
+              <dt className="font-semibold">{x.t}</dt>
+              <dd className="text-[15px] text-muted">{x.d}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       {/* The numbers strip (Admin -> Appearance) */}
@@ -106,7 +119,7 @@ export default async function HomePage() {
       </Suspense>
 
       {/* Fleet by group size */}
-      <section className="mx-auto max-w-6xl px-4 pt-16">
+      <section className="mx-auto max-w-7xl px-4 pt-16">
         <h2 className="text-2xl md:text-3xl font-semibold mb-6" data-reveal>
           {t.home.fleetTitle}
         </h2>
@@ -116,7 +129,7 @@ export default async function HomePage() {
       </section>
 
       {/* How it works: a real sequence, so it's numbered */}
-      <section className="mx-auto max-w-6xl px-4 pt-16">
+      <section className="mx-auto max-w-7xl px-4 pt-16">
         <h2 className="text-2xl md:text-3xl font-semibold mb-6" data-reveal>
           {t.home.howTitle}
         </h2>
@@ -131,14 +144,6 @@ export default async function HomePage() {
             </li>
           ))}
         </ol>
-        <dl className="mt-8 grid gap-6 sm:grid-cols-3" data-reveal-items>
-          {t.home.trust.map((x) => (
-            <div key={x.t} className="border-s-4 border-amber ps-4">
-              <dt className="font-semibold">{x.t}</dt>
-              <dd className="text-muted text-[15px]">{x.d}</dd>
-            </div>
-          ))}
-        </dl>
       </section>
 
       {/* Customer ratings */}
@@ -146,8 +151,15 @@ export default async function HomePage() {
         <ReviewsSection lang={lang} t={t} />
       </Suspense>
 
+      {/* Who the company is, as registered */}
+      <section className="mx-auto max-w-7xl px-4 pt-16" data-reveal>
+        <Suspense fallback={null}>
+          <OfficialDetails lang={lang} />
+        </Suspense>
+      </section>
+
       {/* Contact */}
-      <section className="mx-auto max-w-6xl px-4 pt-16" data-reveal>
+      <section className="mx-auto max-w-7xl px-4 pt-16" data-reveal>
         <Suspense fallback={null}>
           <ContactBand t={t} />
         </Suspense>
@@ -257,7 +269,7 @@ async function PromoVideo({ lang, place }: { lang: Locale; place: "top" | "after
   const title = (lang === "ar" ? st.promo_video_title_ar || st.promo_video_title_en : st.promo_video_title_en || st.promo_video_title_ar)?.trim();
   const controls = st.promo_video_sound === "1";
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-10" data-reveal data-testid="promo-video">
+    <section className="mx-auto max-w-7xl px-4 pt-10" data-reveal data-testid="promo-video">
       {title && <h2 className="text-2xl md:text-3xl font-semibold mb-5">{title}</h2>}
       <PromoVideoPlayer vertical={vertical} horizontal={horizontal} controls={controls} label={title || (lang === "ar" ? "فيديو تعريفي" : "Promo video")} />
     </section>
@@ -269,7 +281,7 @@ async function HomeBanners({ lang, t }: { lang: Locale; t: Dictionary }) {
   if (!banners.length) return null;
   const pick = (ar: string, en: string) => (lang === "ar" ? ar || en : en || ar);
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-10" data-reveal>
+    <div className="mx-auto max-w-7xl px-4 pt-10" data-reveal>
       <BannerSlider
         labels={t.home.banners}
         autoplay={st.banners_autoplay !== "0"}
@@ -304,8 +316,8 @@ async function HeroBackground({ lang }: { lang: Locale }) {
           // eslint-disable-next-line @next/next/no-img-element -- a fixed file of the site, two sizes
           <img
             key={m}
-            src={`/hero/saudi-${m}-1280.webp`}
-            srcSet={`/hero/saudi-${m}-1280.webp 1280w, /hero/saudi-${m}-2560.webp 2560w`}
+            src={`/hero/skyline-${m}-1280.webp`}
+            srcSet={`/hero/skyline-${m}-1280.webp 1280w, /hero/skyline-${m}-2560.webp 2560w`}
             sizes="100vw"
             alt=""
             fetchPriority="high"

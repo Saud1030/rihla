@@ -7,9 +7,10 @@ import { cashEnabled } from "@/lib/cash";
 import {
   savePolicySettings, saveBankSettings, saveCashSetting,
   savePricingSettings,
-  saveSettings,
+  saveSettings, saveLegalSettings,
 } from "../../actions";
 import { SETTING_KEYS, SETTING_LABELS } from "@/lib/settings-keys";
+import { TOURISM_CATEGORIES } from "@/lib/legal-keys";
 import { ActionForm } from "@/components/admin/action-form";
 import { Card, Field, PageHeader, Skeleton } from "@/components/admin/ui";
 
@@ -30,6 +31,54 @@ async function Content() {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_340px] items-start">
       <div className="space-y-8 min-w-0">
+        <Card className="p-6" data-testid="legal-settings">
+          <h2 className="font-semibold mb-1">البيانات النظامية (وزارة السياحة ووزارة التجارة)</h2>
+          <p className="text-sm text-muted mb-4">
+            تظهر أعلى الموقع وأسفله وفي الصفحة الرئيسية وعلى الفواتير والسندات. اكتبها كما هي في الترخيص، والحقل الفارغ لا يظهر.
+          </p>
+          <ActionForm action={saveLegalSettings} submitLabel="حفظ البيانات النظامية">
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field label="الاسم التجاري (عربي)" hint="كما هو في السجل التجاري. فارغ = اسم الموقع">
+                <input name="trade_name_ar" defaultValue={values.trade_name_ar ?? ""} maxLength={150} className="field" />
+              </Field>
+              <Field label="الاسم التجاري (إنجليزي)">
+                <input name="trade_name_en" defaultValue={values.trade_name_en ?? ""} maxLength={150} dir="ltr" className="field text-start" />
+              </Field>
+              <Field label="رقم ترخيص وزارة السياحة" hint="اتركه فارغًا إلى أن يصدر الترخيص">
+                <input name="tourism_license" defaultValue={values.tourism_license ?? ""} maxLength={40} dir="ltr" className="field tabular text-start" />
+              </Field>
+              <Field label="فئة ترخيص السياحة" hint="خدمات النقل والاستقبال والتوديع ضمن فئة «عام»">
+                <select name="tourism_category" defaultValue={values.tourism_category ?? ""} className="field">
+                  <option value="">اختر الفئة</option>
+                  {Object.entries(TOURISM_CATEGORIES).map(([k, c]) => (
+                    <option key={k} value={k}>
+                      {c.ar}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="رقم ترخيص الهيئة العامة للنقل (إن وجد)">
+                <input name="transport_license" defaultValue={values.transport_license ?? ""} maxLength={40} dir="ltr" className="field tabular text-start" />
+              </Field>
+              <Field label="رابط شهادة توثيق المتجر الإلكتروني" hint="من المركز السعودي للتنافسية والأعمال">
+                <input name="ecommerce_auth_url" type="url" defaultValue={values.ecommerce_auth_url ?? ""} maxLength={300} placeholder="https://" dir="ltr" className="field text-start" />
+              </Field>
+              <Field label="مدة الرد على الشكوى (عربي)" hint="مثلًا: خلال ٢٤ ساعة. اكتب مدة تلتزم بها">
+                <input name="complaint_reply_time_ar" defaultValue={values.complaint_reply_time_ar ?? ""} maxLength={60} className="field" />
+              </Field>
+              <Field label="مدة الرد على الشكوى (إنجليزي)">
+                <input name="complaint_reply_time_en" defaultValue={values.complaint_reply_time_en ?? ""} maxLength={60} dir="ltr" className="field text-start" />
+              </Field>
+              <Field label="مدة معالجة الشكوى (عربي)" hint="مثلًا: خلال ٥ أيام عمل">
+                <input name="complaint_resolve_time_ar" defaultValue={values.complaint_resolve_time_ar ?? ""} maxLength={60} className="field" />
+              </Field>
+              <Field label="مدة معالجة الشكوى (إنجليزي)">
+                <input name="complaint_resolve_time_en" defaultValue={values.complaint_resolve_time_en ?? ""} maxLength={60} dir="ltr" className="field text-start" />
+              </Field>
+            </div>
+          </ActionForm>
+        </Card>
+
         <Card className="p-6">
           <h2 className="font-semibold mb-1">ضريبة القيمة المضافة والتسعير</h2>
           <p className="text-sm text-muted mb-4">

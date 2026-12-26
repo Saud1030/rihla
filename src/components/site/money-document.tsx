@@ -5,7 +5,7 @@ import { maskPhone } from "@/lib/booking";
 import { invoiceNo, receiptNo } from "@/lib/documents";
 import { PrintButton } from "./print-button";
 
-type Company = { name: string; logoUrl: string | null; vatNumber: string; crNumber: string; address: string; phone: string; email: string };
+type Company = { name: string; license: string; logoUrl: string | null; vatNumber: string; crNumber: string; address: string; phone: string; email: string };
 
 const T = {
   ar: {
@@ -84,6 +84,7 @@ function Head({ c, title, rows, lang }: { c: Company; title: string; rows: [stri
           <img src={c.logoUrl} alt={c.name} className="h-12 w-auto mb-2" />
         ) : null}
         <p className="font-semibold text-lg">{c.name}</p>
+        {c.license && <p>{c.license}</p>}
         {c.vatNumber && (
           <p>
             {t.vat}: <span className="tabular">{c.vatNumber}</span>

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import type { Dictionary, Locale } from "@/i18n/dictionaries";
 import type { PackageFormState } from "@/app/actions/package";
 import { MorphButton } from "@/components/morph-button";
+import { AgreeNote } from "./agree-note";
 import { LockIcon } from "@/components/icons";
 import { formatDate, formatTime } from "@/lib/format";
 import { farEnough } from "@/lib/lead-time";
@@ -88,7 +89,7 @@ export function PackageForm({ lang, t, action, minDate, maxDate, maxPassengers, 
         </p>
       )}
       <MorphButton type="submit" busy={pending} disabled={pending} label={t.packages.submit} busyLabel={t.packages.sending} icon={<LockIcon className="size-4" />} center className="btn btn-primary w-full text-[17px]" />
-      <p className="text-xs text-muted">{t.form.agree}</p>
+      <AgreeNote lang={lang} />
     </form>
   );
 }

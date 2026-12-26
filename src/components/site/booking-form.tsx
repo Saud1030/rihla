@@ -1,6 +1,7 @@
 "use client";
 
 import { MorphButton } from "@/components/morph-button";
+import { AgreeNote } from "./agree-note";
 import { useActionState, useState } from "react";
 import Image from "next/image";
 import type { Dictionary, Locale } from "@/i18n/dictionaries";
@@ -383,7 +384,7 @@ export function BookingForm({ lang, t, trips, initialTripId, vat, hidden = {}, d
           </p>
         )}
         <MorphButton type="submit" busy={pending} disabled={pending} label={t.form.continue} busyLabel={t.form.sending} icon={<LockIcon className="size-4" />} center className="btn btn-primary w-full mt-5 text-[17px]" />
-        <p className="mt-3 text-xs text-muted">{t.form.agree}</p>
+        <AgreeNote lang={lang} className="mt-3" />
       </aside>
     </form>
   );

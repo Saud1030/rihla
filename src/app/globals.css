@@ -541,36 +541,45 @@ li:hover > .chart-tip { opacity: 1; }
   .morph[data-busy] .mb-ring { transition-delay: 0s; animation-duration: 1.6s; }
 }
 
-/* ---------- Site header: glass pill menu with a stretchy highlight ---------- */
-.site-header {
-  background: color-mix(in srgb, var(--color-paper) 78%, transparent);
-  backdrop-filter: blur(16px) saturate(1.4);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+/* ---------- Top of the site: notice, official line and menu, always in place ---------- */
+.site-top {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  /* its own layer during page changes, so the moving page never passes over it */
+  view-transition-name: site-top;
 }
-.glass-pill {
-  --bead-ink: #fff;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--color-paper) 55%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 8px 24px -14px rgb(0 0 0 / 0.35);
-  backdrop-filter: blur(14px) saturate(1.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  scrollbar-width: none;
+::view-transition-group(site-top) { z-index: 10; animation: none; }
+::view-transition-old(site-top) { display: none; }
+::view-transition-new(site-top) { animation: none; }
+/* a link to a part of the page (#search, #cancellation) stops below the fixed bar */
+html:has(.site-top) { scroll-padding-top: 9rem; }
+.site-nav-link {
+  display: flex;
+  align-items: center;
+  padding-inline: 0.8rem;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-muted);
+  border-block: 3px solid transparent;
+  transition: color 0.15s ease-out, border-color 0.15s ease-out;
 }
-.glass-pill::-webkit-scrollbar { display: none; }
-.glass-bead {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 0;
-  right: 100%;
-  border-radius: 9999px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-sign) 88%, white), var(--color-sign));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 6px 16px -6px color-mix(in srgb, var(--color-sign) 70%, transparent);
-  opacity: 0;
-  z-index: 0;
+.site-nav-link:hover { color: var(--color-ink); }
+.site-nav-link[aria-current="page"] { color: var(--color-ink); font-weight: 600; border-block-end-color: var(--color-amber); }
+.site-nav-link:focus-visible { outline-offset: -4px; }
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  z-index: 60;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-weight: 600;
 }
-@media (prefers-reduced-motion: reduce) { .glass-bead { transition: none !important; } }
+.skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; }
 
 /* ---------- Dark mode (the moon in the menu; follows the device until chosen) ---------- */
 :root[data-theme="dark"] {
@@ -589,7 +598,6 @@ li:hover > .chart-tip { opacity: 1; }
 }
 :root[data-theme="dark"] body { background: var(--color-stone); }
 /* gold surfaces carry dark text */
-:root[data-theme="dark"] :is(.btn-primary, .btn-amber, .bg-sign, .bg-sign.text-white, .bg-amber, .sign, .glass-pill) { --bead-ink: #1c1917; }
 :root[data-theme="dark"] :is(.btn-primary, .btn-amber, .bg-sign, .bg-sign.text-white, .bg-amber, .sign) { color: #1c1917; }
 :root[data-theme="dark"] .btn-primary:hover { background: color-mix(in srgb, var(--color-amber) 85%, white); }
 /* the booking box stays a dark panel with a gold edge */
@@ -598,7 +606,6 @@ li:hover > .chart-tip { opacity: 1; }
 /* a sign panel holding a form (the search box on the routes page) is a dark panel too */
 :root[data-theme="dark"] .sign:has(input, select) { background: #1a1715; color: #fff; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 35%, transparent); }
 :root[data-theme="dark"] .sign:has(input, select) .btn-amber { color: #1c1917; }
-:root[data-theme="dark"] .glass-pill { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px -14px rgb(0 0 0 / 0.7); }
 :root[data-theme="dark"] img[src^="/vehicles/"] { filter: brightness(2.3) saturate(0.6); }
 :root[data-theme="dark"] [data-testid="hero-art"] { filter: brightness(0.55) saturate(0.85); }
 /* switching modes fades the colours instead of a hard flash */
@@ -652,26 +659,14 @@ li:hover > .chart-tip { opacity: 1; }
   .car-loader .road::after, .car-loader .car, .car-loader .wheel, .car-loader .speed { animation: none; }
 }
 
-/* ---------- Page change: the old page lifts away like a gull-wing door ---------- */
-/* only the page body moves; the header and its sliding bead stay live */
+/* ---------- Page change: a short, quiet fade ---------- */
 main { view-transition-name: page; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-::view-transition-old(page) {
-  transform-origin: 50% 0;
-  animation: door-up 0.55s cubic-bezier(0.55, 0, 0.25, 1) both;
-}
-::view-transition-new(page) {
-  animation: door-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.18s both;
-}
+::view-transition-old(page) { animation: page-out 0.12s ease-out both; }
+::view-transition-new(page) { animation: page-in 0.2s ease-out both; }
 ::view-transition-group(page) { animation: none; }
-@keyframes door-up {
-  0% { transform: perspective(1600px) rotateX(0); opacity: 1; filter: brightness(1); }
-  100% { transform: perspective(1600px) rotateX(-82deg) translateY(-4%); opacity: 0; filter: brightness(0.7); }
-}
-@keyframes door-in {
-  from { transform: perspective(1600px) translateZ(-90px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(page), ::view-transition-new(page) { animation: none; }
 }

@@ -11,7 +11,9 @@ const PAGES: { path: string; priority: number }[] = [
   { path: "/fleet", priority: 0.8 },
   { path: "/hourly", priority: 0.8 },
   { path: "/contact", priority: 0.6 },
+  { path: "/complaints", priority: 0.4 },
   { path: "/terms", priority: 0.3 },
+  { path: "/privacy", priority: 0.3 },
 ];
 
 /** Every public page in Arabic and English, each pointing at its twin. If the database can't be reached, the fixed pages are still listed. */
