@@ -1750,6 +1750,30 @@ if (!ONLY || ONLY === "features") {
       await saved();
     }
   });
+  await check("home: the three top packages, the most booked first with its badge, else in the panel's order; hidden while there are none", async () => {
+    const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
+    sql("update packages set active=false");
+    const ids = [1, 2, 3, 4].map((n) => sql(`insert into packages(name_ar, name_en, details_ar, price, sort_order) values('باقة مميزة ${n}', 'Top ${n}', E'أ\\nب\\nج\\nد\\nهـ', ${n}0000, ${n}) returning id`).split("\n")[0]);
+    const names = async () => { await touchCache(); await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" }); return page.getByTestId("featured-packages").locator("h3").allTextContents(); };
+    let ref;
+    try {
+      eq((await names()).join("|"), "باقة مميزة 1|باقة مميزة 2|باقة مميزة 3", "three, in the panel's order");
+      eq(await page.getByTestId("featured-packages").getByText("الأكثر حجزًا").count(), 0, "no badge without bookings");
+      ref = await makeBooking(page, { date: inDays(3) });
+      sql(`update bookings set package_id=${ids[3]}, status='paid' where ref='${ref}'`);
+      eq((await names()).join("|"), "باقة مميزة 4|باقة مميزة 1|باقة مميزة 2", "the booked one leads");
+      eq(await page.locator(`[data-package="${ids[3]}"]`).getByText("الأكثر حجزًا").count(), 1, "badge");
+      eq(await page.locator(`[data-package="${ids[3]}"] ul li`).count(), 4, "short list of features");
+      await page.locator(`[data-package="${ids[0]}"]`).getByRole("link").click();
+      await page.waitForURL(new RegExp(`/ar/packages/${ids[0]}$`), { waitUntil: "commit" });
+    } finally {
+      if (ref) sql(`delete from bookings where ref='${ref}'`);
+      sql(`delete from packages where id in (${ids.join(",")})`);
+    }
+    eq((await names()).length, 0, "nothing without packages");
+    if (saved) sql(`update packages set active=true where id in (${saved})`);
+    await touchCache();
+  });
   await check("contact page: WhatsApp, phone and email links; empty message is refused; message opens WhatsApp", async () => {
     await page.goto(`${BASE}/ar/contact`, { waitUntil: "networkidle" });
     assert(await page.locator('main a[href^="https://wa.me/966557002715"]').count(), "WhatsApp link");

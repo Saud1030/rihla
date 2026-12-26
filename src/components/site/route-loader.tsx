@@ -8,14 +8,14 @@ import { CarLoader } from "./car-loader";
  * When a page takes a moment to open (a tapped link, the search form), the loading car shows over the
  * page. Quick page changes never show it: it waits a quarter of a second first.
  */
-export function RouteLoader({ label, mark }: { label: string; mark: string }) {
+export function RouteLoader({ label }: { label: string }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const [on, setOn] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const giveUp = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
-  // resolves when the new page is on screen (ends the door animation's wait)
+  // resolves when the new page is on screen (ends the page fade's wait)
   const arrived = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function RouteLoader({ label, mark }: { label: string; mark: string }) {
       if (url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/admin")) return;
       if (url.pathname === location.pathname && url.search === location.search) return; // same page (or an #anchor)
       start();
-      // the gull-wing door: the old page lifts up while the new one settles in
+      // a quiet fade from the old page to the new one
       const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
       if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       if (url.pathname.split("/")[1] !== location.pathname.split("/")[1]) return; // the other language reloads the page
@@ -93,7 +93,7 @@ export function RouteLoader({ label, mark }: { label: string; mark: string }) {
   if (!on) return null;
   return (
     <div className="route-loader" data-testid="route-loader">
-      <CarLoader label={label} mark={mark} />
+      <CarLoader label={label} />
     </div>
   );
 }

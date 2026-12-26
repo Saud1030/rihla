@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { Booking, Installment } from "@/db/schema";
 import { cached } from "./memo";
@@ -14,6 +14,25 @@ export const MAX_INSTALLMENTS = 12;
 /** Active packages for the site (cached; admin saves clear it) */
 export const activePackages = () =>
   cached("packages", () => db.select().from(s.packages).where(eq(s.packages.active, true)).orderBy(asc(s.packages.sortOrder), asc(s.packages.id)));
+
+/** The packages shown on the home page: the most booked first, then in the order set in Admin -> Packages */
+export async function featuredPackages(limit: number) {
+  const [rows, counts] = await Promise.all([
+    activePackages(),
+    cached("package-bookings", () =>
+      db
+        .select({ id: s.bookings.packageId, n: sql<number>`count(*)::int` })
+        .from(s.bookings)
+        .where(and(isNotNull(s.bookings.packageId), inArray(s.bookings.status, ["paid", "confirmed", "completed"])))
+        .groupBy(s.bookings.packageId),
+    ),
+  ]);
+  const booked = new Map(counts.map((c) => [c.id, c.n]));
+  return rows
+    .map((p) => ({ p, booked: booked.get(p.id) ?? 0 }))
+    .sort((a, b) => b.booked - a.booked) // a stable sort: equal ones keep the admin's order
+    .slice(0, limit);
+}
 
 /** A total split into n payments: equal, the last one takes the rounding */
 export function splitAmount(total: number, n: number): number[] {

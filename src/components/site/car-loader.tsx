@@ -1,19 +1,14 @@
-"use client";
+import { KingdomMap } from "./kingdom-map";
 
-import { useState } from "react";
-
-/**
- * Shown while a page loads: a car drives along a moving road, with the company's logo (uploaded in
- * Admin -> Appearance) in a badge on its door. Without a logo the badge shows the company's initials.
- */
-export function CarLoader({ label = "", mark = "" }: { label?: string; mark?: string }) {
-  const [logo, setLogo] = useState(true);
+/** Shown while a page loads: the map of the Kingdom draws itself while a car drives along a moving road below it. */
+export function CarLoader({ label = "" }: { label?: string }) {
   return (
     <div className="car-loader" role="status" aria-live="polite" data-testid="car-loader">
+      <KingdomMap />
       <div className="road" aria-hidden>
-        <span className="speed" style={{ bottom: "34px", width: "26px" }} />
-        <span className="speed" style={{ bottom: "24px", width: "40px", animationDelay: "0.25s" }} />
-        <span className="speed" style={{ bottom: "44px", width: "18px", animationDelay: "0.45s" }} />
+        <span className="speed" style={{ bottom: "62px", width: "48px" }} />
+        <span className="speed" style={{ bottom: "44px", width: "72px", animationDelay: "0.25s" }} />
+        <span className="speed" style={{ bottom: "80px", width: "34px", animationDelay: "0.45s" }} />
         <div className="car">
           <svg viewBox="0 0 160 64" width="100%" fill="none" aria-hidden>
             {/* body */}
@@ -40,14 +35,6 @@ export function CarLoader({ label = "", mark = "" }: { label?: string; mark?: st
               <path d="M122 46v16M114 54h16" stroke="#1c1917" strokeWidth="1.6" />
             </g>
           </svg>
-          <span className="badge" aria-hidden>
-            {logo ? (
-              // eslint-disable-next-line @next/next/no-img-element -- the uploaded logo, any format
-              <img src="/api/brand/logo" alt="" onError={() => setLogo(false)} />
-            ) : (
-              <span>{mark}</span>
-            )}
-          </span>
         </div>
       </div>
       {label && <p>{label}</p>}
