@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useTyped } from "./use-typed";
 import { flag } from "@/lib/countries";
 
 export type CountryOption = { iso: string; code: string; name: string };
@@ -23,7 +23,7 @@ export function PhoneCountryField({
   hint: string;
   error?: string;
 }) {
-  const [iso, setIso] = useState(countries.some((c) => c.iso === defaultCountry) ? defaultCountry : "SA");
+  const [iso, setIso, isoRef] = useTyped<HTMLSelectElement>(countries.some((c) => c.iso === defaultCountry) ? defaultCountry : "SA");
   const cur = countries.find((c) => c.iso === iso) ?? countries[0];
   return (
     <div>
@@ -40,6 +40,7 @@ export function PhoneCountryField({
             </svg>
           </span>
           <select
+            ref={isoRef}
             name="phoneCountry"
             // uncontrolled like the other fields: after a send, the form is reset to what the server sent back
             defaultValue={defaultCountry}

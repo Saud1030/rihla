@@ -6,6 +6,8 @@ import { getDictionary, type Locale } from "@/i18n/dictionaries";
 import { getSettings } from "@/lib/catalog";
 import { formatNumber } from "@/lib/format";
 import { parseCancelPolicy } from "@/lib/policy";
+import { legalText } from "@/i18n/legal";
+import { TravellerRights } from "@/components/site/legal-parts";
 
 /* Starter terms. Review them with your lawyer and edit to match how you operate. */
 const TERMS = {
@@ -61,11 +63,15 @@ async function Terms({ lang }: { lang: Locale }) {
   return (
     <div className="mt-8 space-y-7">
       {TERMS[lang].map(([h, para]) => (
-        <section key={h}>
+        <section key={h} id={para === "{cancel}" ? "cancellation" : undefined}>
           <h2 className="text-lg font-semibold">{h}</h2>
           <p className="mt-1 text-muted">{para === "{cancel}" ? cancel : para}</p>
         </section>
       ))}
+      <section id="rights">
+        <h2 className="text-lg font-semibold">{legalText(lang).rightsTitle}</h2>
+        <TravellerRights lang={lang} className="mt-2" />
+      </section>
     </div>
   );
 }

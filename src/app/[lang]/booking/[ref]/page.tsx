@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { legalText } from "@/i18n/legal";
+import { TravellerRights } from "@/components/site/legal-parts";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -173,6 +175,13 @@ async function BookingView({
       {(b.status === "confirmed" || b.status === "completed") && b.driverId && <DriverCard bookingRef={b.ref} driverId={b.driverId} t={t} />}
 
       <BookingSummary b={b} lang={lang} t={t} vatNumber={settings.vat_number} />
+      <details className="mt-4 rounded-xl border border-line bg-paper px-5 py-4">
+        <summary className="cursor-pointer font-semibold">{legalText(lang).rightsTitle}</summary>
+        <TravellerRights lang={lang} className="mt-3" />
+        <Link href={`/${lang}/complaints`} className="mt-4 inline-block font-semibold underline underline-offset-4">
+          {legalText(lang).complaints}
+        </Link>
+      </details>
       {b.packageId && <Installments bookingId={b.id} lang={lang} t={t} />}
       {(b.receiptNo || b.invoiceNo) && (
         <div className="mt-4 flex flex-wrap gap-3" data-testid="customer-documents">

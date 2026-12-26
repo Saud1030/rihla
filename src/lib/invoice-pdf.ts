@@ -11,7 +11,7 @@ import { maskPhone } from "./booking";
  * and downloadable from the booking page. Same layout as the payment voucher PDF.
  */
 
-type Company = { name: string; vatNumber: string; crNumber: string; address: string; phone: string; email: string };
+type Company = { name: string; license: string; vatNumber: string; crNumber: string; address: string; phone: string; email: string };
 
 const T = {
   ar: {
@@ -75,7 +75,7 @@ export async function invoicePdf(b: Booking, c: Company): Promise<Buffer> {
   line(c.name, { x: L, w: W, y, size: 15, font: "b" });
   line(t.title, { x: L, w: W, y, size: 20, font: "b", color: green, align: "end" });
   y += 34;
-  const companyLines = [c.vatNumber && `${t.vat}: ${c.vatNumber}`, c.crNumber && `${t.cr}: ${c.crNumber}`, c.address, [c.phone, c.email].filter(Boolean).map(isolate).join("  ")].filter(Boolean) as string[];
+  const companyLines = [c.license, c.vatNumber && `${t.vat}: ${c.vatNumber}`, c.crNumber && `${t.cr}: ${c.crNumber}`, c.address, [c.phone, c.email].filter(Boolean).map(isolate).join("  ")].filter(Boolean) as string[];
   const meta: [string, string][] = [
     [t.no, invoiceNo(b.invoiceNo)],
     [t.date, b.invoiceAt ? formatDate(b.invoiceAt, lang) : "-"],

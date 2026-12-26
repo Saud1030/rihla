@@ -9,6 +9,7 @@ import { getBookingByRef } from "@/lib/booking";
 import { getBankConfig, getSettings } from "@/lib/catalog";
 import { chooseBankTransfer, chooseCash, startOnlinePayment } from "@/app/actions/payment";
 import { onlinePaymentOn } from "@/lib/edfapay";
+import { ContractNote } from "@/components/site/agree-note";
 import { PayButton } from "@/components/site/pay-button";
 import { cashEnabled } from "@/lib/cash";
 import { BookingSummary } from "@/components/site/booking-summary";
@@ -60,7 +61,10 @@ async function Checkout({ lang, t, params }: { lang: Locale; t: Dictionary; para
             </Link>
           </div>
         ) : (
-          <PaymentOptions b={b} lang={lang} t={t} />
+          <>
+            <PaymentOptions b={b} lang={lang} t={t} />
+            <ContractNote lang={lang} className="mt-5 border-t border-line pt-4" />
+          </>
         )}
       </section>
     </div>

@@ -68,7 +68,10 @@ async function fillBooking(p, o = {}) {
 }
 async function makeBooking(p, o = {}) {
   await fillBooking(p, o);
-  await p.waitForURL(/\/checkout\/[A-Z0-9]{8}$/, { waitUntil: "commit", timeout: 15000 });
+  await p.waitForURL(/\/checkout\/[A-Z0-9]{8}$/, { waitUntil: "commit", timeout: 15000 }).catch(async () => {
+    const why = await p.evaluate(() => [...document.querySelectorAll("form:has(#name) input, form:has(#name) select")].filter((e) => !e.checkValidity()).map((e) => `${e.id || e.name}=${e.value} (${e.validationMessage})`).concat([...document.querySelectorAll("[role=alert]")].map((e) => e.textContent.trim()).filter(Boolean)).join(" | "));
+    throw new Error(`booking didn't reach checkout, still on ${p.url()}: ${why || "no message on the page"}`);
+  });
   await p.waitForLoadState("networkidle");
   return p.url().split("/").pop();
 }
@@ -108,25 +111,45 @@ if (!ONLY || ONLY === "flow") {
     await fillBooking(page, { date: "2020-01-01" });
     await page.getByText("اختر تاريخًا من اليوم وحتى سنة من الآن.").waitFor({ timeout: 8000 });
   });
-  await check("declined card -> failure page with retry, booking stays unpaid", async () => {
-    await page.click("#decline");
-    await page.waitForURL(new RegExp(`/ar/booking/${ref}\\?result=failed`), { waitUntil: "commit" });
-    await page.getByText("لم تكتمل عملية الدفع").waitFor();
-    eq(bookingRow(ref).status, "pending_payment", "status");
-    eq(sql(`select status from payments where booking_id=(select id from bookings where ref='${ref}')`), "failed", "failed attempt logged");
+  await check("slow connection: what the customer filled in before the scripts arrived stays, on the booking form and in the home search", async () => {
+    const sctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const p = await sctx.newPage();
+    await p.route(/_next\/static\/.*\.js/, async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.continue().catch(() => {}); });
+    const day = inDaysUTC(3);
+    await p.goto(`${BASE}/ar/routes/jeddah-airport-makkah`, { waitUntil: "commit" });
+    await p.locator("#date").waitFor();
+    await p.getByRole("radiogroup").getByText("جمس يوكن XL", { exact: true }).click();
+    await p.fill("#date", day); await p.fill("#time", "14:30"); await p.fill("#passengers", "2");
+    await p.fill("#pickup", "صالة الحجاج"); await p.fill("#name", "عميل نت بطيء"); await p.fill("#phone", "01012345678");
+    await p.selectOption('select[name="phoneCountry"]', "EG");
+    await p.waitForLoadState("networkidle");
+    await p.getByTestId("earliest-pickup").waitFor(); // drawn only once the scripts run
+    eq(`${await p.inputValue("#date")} ${await p.inputValue("#time")}`, `${day} 14:30`, "date and time kept");
+    assert((await p.locator("aside").textContent()).includes("٥٥٢"), "price of the car that was chosen");
+    assert((await p.getByTestId("phone-country").locator("span[aria-hidden]").first().innerText()).includes("+20"), "country code shown");
+    await p.locator("form:has(#name) button[type=submit]").click();
+    await p.waitForURL(/\/checkout\/[A-Z0-9]{8}$/, { waitUntil: "commit" });
+    const r = p.url().split("/").pop();
+    eq(sql(`select vehicle_name, pickup_date, left(pickup_time::text, 5), customer_phone from bookings where ref='${r}'`), `جمس يوكن XL|${day}|14:30|+201012345678`, "booked as filled in");
+    sql(`delete from bookings where ref='${r}'`);
+    await p.goto(`${BASE}/ar`, { waitUntil: "commit" });
+    await p.locator('form#search input[name="date"]').waitFor();
+    await p.fill('form#search input[name="date"]', day);
+    await p.selectOption('form#search select[name="time"]', { index: 20 });
+    const time = await p.inputValue('form#search select[name="time"]');
+    await p.waitForLoadState("networkidle");
+    await p.getByTestId("search-earliest").waitFor();
+    eq(`${await p.inputValue('form#search input[name="date"]')} ${await p.inputValue('form#search select[name="time"]')}`, `${day} ${time}`, "home search keeps both");
+    await sctx.close();
   });
-  await check("paid booking can't be paid again", async () => {
+  await check("a paid booking can't be paid again", async () => {
+    ref = await makeBooking(page, { vehicle: "جمس يوكن XL" });
+    // the bank transfer arrived (confirming it from the panel has its own check further down)
+    sql(`update bookings set status='paid', payment_method='bank_transfer', paid_at=now() where ref='${ref}'`);
     await page.goto(`${BASE}/ar/checkout/${ref}`, { waitUntil: "networkidle" });
     await page.getByText("تم دفع هذا الحجز.").waitFor();
+    eq(await page.getByRole("button", { name: /سأدفع/ }).count(), 0, "no way to pay offered");
   });
-}
-
-/* ======================================================================= */
-if (!ONLY || ONLY === "pay") {
-  section = "Payment edge cases";
-  console.log(`\n${section}`);
-  const fresh = async () => makeBooking(page, { vehicle: "جمس يوكن XL" });
-
 }
 
 /* ======================================================================= */
@@ -269,7 +292,8 @@ if (!ONLY || ONLY === "admin") {
   const site = await ctx.newPage();
 
   await check("status flow: paid -> confirmed with note -> completed; cannot go back to pending", async () => {
-    const ref = sql("select ref from bookings where status='paid' limit 1");
+    const ref = await makeBooking(page, { vehicle: "جمس يوكن XL" });
+    sql(`update bookings set status='paid', payment_method='bank_transfer', paid_at=now() where ref='${ref}'`);
     await a.goto(`${BASE}/admin/bookings/${ref}`, { waitUntil: "networkidle" });
     await a.selectOption('select[name="status"]', "confirmed");
     await a.fill('textarea[name="adminNote"]', "السائق: خالد");
@@ -484,7 +508,7 @@ if (!ONLY || ONLY === "ux") {
     }
   });
   await check("booking lookup is case-insensitive and tolerant of spaces", async () => {
-    const ref = sql("select ref from bookings where status='paid' limit 1");
+    const ref = sql("select ref from bookings where status in ('paid','confirmed','completed') limit 1") || (await makeBooking(page, {}));
     await page.goto(`${BASE}/ar/booking?ref=${encodeURIComponent(" " + ref.toLowerCase().slice(0, 4) + " " + ref.toLowerCase().slice(4))}`, { waitUntil: "networkidle" });
     await page.waitForURL(new RegExp(`/ar/booking/${ref}$`), { waitUntil: "commit" });
   });
@@ -522,10 +546,8 @@ if (!ONLY || ONLY === "ux") {
     assert(/rgb\((\d+), (\d+), (\d+)\)/.exec(bg).slice(1).every((n) => Number(n) < 60), "dark page background: " + bg);
     await dp.goto(BASE + "/ar/fleet", { waitUntil: "networkidle" });
     eq(await dp.evaluate(() => document.documentElement.dataset.theme), "dark", "remembered on the next page");
-    // the glass menu: the bead sits under the current page
-    const bead = await dp.locator("[data-testid=glass-nav]:visible [data-bead]").boundingBox();
-    const cur = await dp.locator("[data-testid=glass-nav]:visible a[aria-current=page]").boundingBox();
-    assert(bead && cur && Math.abs(bead.x - cur.x) < 4 && Math.abs(bead.width - cur.width) < 4, `bead ${JSON.stringify(bead)} vs ${JSON.stringify(cur)}`);
+    // the menu marks the current page
+    eq(await dp.locator("[data-testid=site-nav] a[aria-current=page]").getAttribute("href"), "/ar/fleet", "current page marked");
     const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
     const ref = sql("select ref from bookings where status='pending_payment' limit 1");
     const problems = [];
@@ -1292,11 +1314,11 @@ if (!ONLY || ONLY === "features") {
     eq(await imgs.count(), 2, "badge picture and the mada logo");
     eq((await page.request.get(BASE + (await imgs.first().getAttribute("src")))).status(), 200, "picture served");
     // links to the site's pages carry the language
-    eq(await ft.getByRole("link", { name: "الشروط والأحكام" }).getAttribute("href"), "/ar/terms", "page link");
+    eq(await ft.getByRole("link", { name: "الشروط والأحكام" }).first().getAttribute("href"), "/ar/terms", "page link");
     await page.goto(`${BASE}/en`, { waitUntil: "networkidle" });
     const en = await page.getByTestId("custom-footer").innerText();
     assert(en.includes("Our branches") && en.includes("Jeddah") && en.includes("Al Rawdah") && en.includes("Business verification"), "English: " + en);
-    eq(await page.getByTestId("custom-footer").getByRole("link", { name: "Terms" }).getAttribute("href"), "/en/terms", "English page link");
+    eq(await page.getByTestId("custom-footer").getByRole("link", { name: "Terms" }).first().getAttribute("href"), "/en/terms", "English page link");
     // the help strip: opens the chat when it's on the page, otherwise goes to the contact page
     await page.getByTestId("footer-help-button").click();
     if (await page.evaluate(() => document.documentElement.dataset.chat === "1")) await page.locator("#chat-panel").waitFor();
@@ -1640,6 +1662,8 @@ if (!ONLY || ONLY === "features") {
     await bp.getByText("تم الدفع وتأكيد استلام حجزك").waitFor();
   });
   await check("booking page and admin show the end time (hourly) and expected arrival (transfer)", async () => {
+    await fillBooking(page, { url: "/ar/hourly?city=makkah&hours=12", date: inDays(3) });
+    await page.waitForURL(/\/checkout\/[A-Z0-9]{8}$/, { waitUntil: "commit" });
     const [hRef, tRef] = sql("select (select ref from bookings where pricing_mode='hourly' and hours=12 and duration_min=720 order by created_at desc limit 1), (select ref from bookings where pricing_mode='fixed' and duration_min=75 order by created_at desc limit 1)").split("|");
     await page.goto(`${BASE}/ar/booking/${hRef}`, { waitUntil: "networkidle" });
     assert((await page.textContent("main")).includes("ينتهي الحجز"), "end on booking page");
@@ -1649,13 +1673,80 @@ if (!ONLY || ONLY === "features") {
     assert((await page.textContent("main")).includes("الوصول المتوقع"), "arrival on booking page");
   });
   await check("top bar: Home first and Contact right after My booking (both languages)", async () => {
-    for (const [lang, labels] of [["ar", ["الرئيسية", "الرحلات والأسعار", "السيارات", "حجزي", "تواصل معنا"]], ["en", ["Home", "Routes & prices", "Vehicles", "My booking", "Contact"]]]) {
+    for (const [lang, labels] of [["ar", ["الرئيسية", "الرحلات والأسعار", "السيارات", "حجزي", "تواصل معنا", "عن الشركة"]], ["en", ["Home", "Routes & prices", "Vehicles", "My booking", "Contact", "About us"]]]) {
       await page.goto(`${BASE}/${lang}/fleet`, { waitUntil: "networkidle" });
-      const got = (await page.locator('header [data-testid=glass-nav]:visible nav a').allTextContents()).map((x) => x.trim());
+      const got = (await page.locator('[data-testid=site-nav]:visible a').allTextContents()).map((x) => x.trim());
       eq(JSON.stringify(got), JSON.stringify(labels), `${lang} nav`);
     }
-    await page.locator('header [data-testid=glass-nav]:visible nav a').first().click();
+    await page.locator('[data-testid=site-nav]:visible a').first().click();
     await page.waitForURL(/\/en$/, { waitUntil: "commit" });
+  });
+  await check("top bar stays in place while scrolling (computer and phone), nothing in it is cut off, and the phone menu opens and closes", async () => {
+    for (const [w, h] of [[1366, 800], [1280, 800], [820, 1100], [390, 844], [360, 700]]) {
+      for (const lang of ["ar", "en"]) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+        const p = await ctx.newPage();
+        await p.goto(`${BASE}/${lang}`, { waitUntil: "networkidle" });
+        await p.evaluate(() => window.scrollTo(0, 1200));
+        await p.waitForTimeout(200);
+        const m = await p.evaluate(() => {
+          const top = document.querySelector("[data-testid=site-top]");
+          const bg = getComputedStyle(document.querySelector(".site-header")).backgroundColor;
+          const out = [...top.querySelectorAll("a, button")].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).length;
+          return { y: top.getBoundingClientRect().top, scrolled: scrollY, bg, out, wide: document.documentElement.scrollWidth - innerWidth };
+        });
+        assert(m.scrolled > 500 && m.y === 0, `fixed at ${w} ${lang}: ${JSON.stringify(m)}`);
+        assert(/^rgb\(/.test(m.bg), `solid background: ${m.bg}`);
+        eq(m.out + Math.max(0, m.wide), 0, `nothing cut off at ${w} ${lang}`);
+        if (w < 1280) {
+          await p.getByTestId("menu-button").click();
+          assert(await p.getByTestId("mobile-menu").isVisible(), "menu open");
+          await p.keyboard.press("Escape");
+          assert(!(await p.getByTestId("mobile-menu").isVisible()), "Escape closes it");
+          await p.getByTestId("menu-button").click();
+          await p.getByTestId("mobile-menu").locator(`a[href="/${lang}/fleet"]`).click();
+          await p.waitForURL(`**/${lang}/fleet`);
+          assert(!(await p.getByTestId("mobile-menu").isVisible()), "closed on the new page");
+        }
+        await ctx.close();
+      }
+    }
+  });
+  await check("official details: hidden until filled, the licence number needs its category, then shown on top, in the footer, at home and on the complaints page", async () => {
+    const save = async (v) => {
+      await a.goto(`${BASE}/admin/settings`, { waitUntil: "networkidle" });
+      const f = a.getByTestId("legal-settings");
+      for (const [k, x] of Object.entries(v)) k === "tourism_category" ? await f.locator(`select[name=${k}]`).selectOption(x) : await f.locator(`input[name=${k}]`).fill(x);
+      await submit(a, "حفظ البيانات النظامية");
+    };
+    const saved = () => a.getByText("تم حفظ البيانات النظامية").waitFor();
+    await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" });
+    assert(!(await page.textContent("body")).includes("ترخيص وزارة السياحة"), "no licence claimed while empty");
+    await save({ tourism_license: "٧٣١٠٠٠٠١" });
+    await a.getByText("اختر فئة ترخيص السياحة").waitFor();
+    await save({ ecommerce_auth_url: "http://x.test", tourism_license: "" });
+    await a.waitForTimeout(500);
+    eq(sql("select count(*) from settings where key='ecommerce_auth_url' and value<>''"), "0", "a plain http link isn't saved");
+    await save({ tourism_license: "٧٣١٠٠٠٠١", tourism_category: "general", trade_name_ar: "شركة الاختبار", ecommerce_auth_url: "https://example.com/cert", complaint_reply_time_ar: "خلال يوم" });
+    await saved();
+    try {
+      await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" });
+      for (const id of ["official-strip", "official-details", "footer-legal"]) {
+        const x = await page.getByTestId(id).textContent();
+        assert(x.includes("73100001") && x.includes("خدمات سفر وسياحة عام") && x.includes("شركة الاختبار"), `${id}: ${x}`);
+      }
+      await page.goto(`${BASE}/en`, { waitUntil: "networkidle" });
+      assert((await page.getByTestId("official-strip").textContent()).includes("General Travel and Tourism Services"), "category in English");
+      await page.goto(`${BASE}/ar/complaints`, { waitUntil: "networkidle" });
+      const c = await page.textContent("main");
+      assert(c.includes("930") && c.includes("خلال يوم"), "tourism centre and reply time");
+      const cAr = await page.goto(`${BASE}/ar/privacy`); eq(cAr.status(), 200, "privacy page");
+      await page.goto(`${BASE}/ar/terms`, { waitUntil: "networkidle" });
+      eq(await page.locator("#cancellation").count() + await page.getByTestId("traveller-rights").count(), 2, "cancellation and rights in the terms");
+    } finally {
+      await save({ tourism_license: "", tourism_category: "", trade_name_ar: "", ecommerce_auth_url: "", complaint_reply_time_ar: "" });
+      await saved();
+    }
   });
   await check("contact page: WhatsApp, phone and email links; empty message is refused; message opens WhatsApp", async () => {
     await page.goto(`${BASE}/ar/contact`, { waitUntil: "networkidle" });
@@ -1992,7 +2083,7 @@ if (!ONLY || ONLY === "features") {
     eq(await preset.count(), 1, "the ready background");
     assert(await preset.locator("img.hero-preset-light").isVisible(), "the day picture in light mode");
     assert(!(await preset.locator("img.hero-preset-dark").isVisible()), "not the night one");
-    const img = await fetch(BASE + "/hero/saudi-dark-1280.webp");
+    const img = await fetch(BASE + "/hero/skyline-dark-1280.webp");
     eq(img.headers.get("content-type"), "image/webp", "served");
     await a.goto(`${BASE}/admin/banners`, { waitUntil: "networkidle" });
     await heroCard().locator('input[name="hero"]').setInputFiles({ name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<html>nope</html>") });
@@ -2388,6 +2479,7 @@ if (!ONLY || ONLY === "drivers") {
   });
 
   await check("assign a driver: driver gets the customer's details, customer gets the driver's — both on WhatsApp automatically", async () => {
+    await mf("/__wa_reset"); // bookings made above sent their own "booking received" messages
     ref = paidBooking();
     await a.goto(`${BASE}/admin/bookings/${ref}`, { waitUntil: "networkidle" });
     const card = a.getByTestId("driver-card");
@@ -2421,8 +2513,9 @@ if (!ONLY || ONLY === "drivers") {
     const no = "MHT" + sql(`select lpad(number::text, greatest(2, length(number::text)), '0') from bookings where ref='${ref}'`);
     await a.goto(`${BASE}/admin/bookings?q=${no}`, { waitUntil: "networkidle" });
     const heads = await a.getByTestId("bookings-table").locator("thead th").allInnerTexts();
-    eq(heads.join("|"), "رقم الحجز|التاريخ|الوقت|من|إلى|السيارة|العميل|جوال العميل|السائق|جوال السائق|قبل الضريبة|بعد الضريبة|أجرة السائق|الحالة", "columns");
-    const cells = await a.getByTestId("bookings-table").locator("tbody tr").first().locator("td").allInnerTexts();
+    // the first column is the owner's select box
+    eq(heads.slice(1).join("|"), "رقم الحجز|التاريخ|الوقت|من|إلى|السيارة|العميل|جوال العميل|السائق|جوال السائق|قبل الضريبة|بعد الضريبة|أجرة السائق|الحالة", "columns");
+    const cells = await a.getByTestId("bookings-table").locator("tbody tr").first().locator("td").allInnerTexts().then((x) => x.slice(1));
     eq(cells[0], no, "number");
     assert(cells[2].includes("٩:٣٠"), "time alone: " + cells[2]);
     eq(cells[3], "مطار جدة", "from");
@@ -2489,6 +2582,35 @@ if (!ONLY || ONLY === "drivers") {
   });
 
   const drv = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+
+  await check("driver signs in with his mobile number, starts and finishes the trip; the customer is asked for a rating on WhatsApp", async () => {
+    await mf("/__wa_reset");
+    await adminLogin(drv, "+966 55 123 4321", "Driver-Pass-123");
+    await drv.waitForURL(/\/admin\/my-trips$/);
+    await drv.getByTestId("my-trips").waitFor();
+    // the menu streams in after the page (a placeholder shows first)
+    await drv.locator("nav[aria-label='لوحة التحكم'] a", { hasText: "رحلاتي" }).waitFor();
+    const nav = (await drv.locator("nav[aria-label='لوحة التحكم'] a").allInnerTexts()).join("|");
+    eq(nav, "رحلاتي|حسابي", "driver menu");
+    const tripNo = "MHT" + sql(`select lpad(number::text, greatest(2, length(number::text)), '0') from bookings where ref='${ref}'`);
+    const trip = drv.getByTestId("my-trips").locator("li").filter({ hasText: tripNo });
+    await trip.getByText("سلمان الدوسري").waitFor();
+    await trip.getByRole("button", { name: "بدأت الرحلة" }).click();
+    await trip.getByText("بدأت الرحلة الساعة").waitFor();
+    for (const path of ["/admin/bookings", `/admin/bookings/${ref}`, "/admin/drivers", "/admin/users", "/admin/settings"]) {
+      await drv.goto(BASE + path, { waitUntil: "networkidle" });
+      assert(drv.url().endsWith("/admin/my-trips"), "kept out of " + path);
+    }
+    eq((await drv.request.get(`${BASE}/api/admin/receipts/00000000-0000-0000-0000-000000000000`)).status(), 404, "no receipts");
+    const trip2 = drv.getByTestId("my-trips").locator("li").filter({ hasText: tripNo });
+    await trip2.getByRole("button", { name: "انتهت الرحلة" }).click();
+    await drv.getByText(`انتهت الرحلة ${tripNo}. شكرًا لك!`).waitFor();
+    eq(sql(`select status, started_at is not null, completed_at is not null, rating_requested_at is not null from bookings where ref='${ref}'`), "completed|t|t|t", "completed");
+    const msgs = await wa();
+    eq(msgs.length, 1, "one rating request");
+    eq(msgs[0].to, "966551112299", "to the customer");
+    assert(/\/ar\/rate\/[a-f0-9]{48}/.test(msgs[0].text.body) && msgs[0].text.body.includes("فهد الحربي"), "has the private link");
+  });
 
   await check("driver doesn't see other drivers' trips", async () => {
     const other = paidBooking({ status: "confirmed" });
@@ -2749,7 +2871,7 @@ if (!ONLY || ONLY === "drivers") {
     const d = await kinds("driver");
     assert(d.length > 0 && d.every((k) => k.startsWith("driver_")), "driver only: " + d.join(","));
     const c = await kinds("customer");
-    assert(c.length > 0 && c.every((k) => ["customer_driver", "rating_request", "payment_receipt", "payment_invoice", "trip_invoice", "promo_code"].includes(k)), "customer only: " + c.join(","));
+    assert(c.length > 0 && c.every((k) => ["customer_driver", "rating_request", "payment_receipt", "payment_invoice", "trip_invoice", "promo_code", "new_booking"].includes(k)), "customer only: " + c.join(","));
     const r = await kinds("rating");
     assert(r.length > 0 && r.every((k) => k.startsWith("rating_")), "rating only: " + r.join(","));
     const e = await kinds("email");

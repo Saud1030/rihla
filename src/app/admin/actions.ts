@@ -17,6 +17,7 @@ import {
   requireSection,
 } from "@/lib/auth";
 import { SETTING_KEYS } from "@/lib/settings-keys";
+import { readLegal } from "@/lib/legal-keys";
 import { normalizePhone } from "@/lib/phone";
 import { requestRating } from "@/lib/trip-messages";
 import { invalidateCatalogCache } from "@/lib/catalog";
@@ -579,6 +580,21 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
   invalidateCatalogCache();
   revalidatePath("/admin/settings");
   return { ok: true, message: "تم حفظ الإعدادات." };
+}
+
+/** Trade name, licences, store authentication and complaint times (shown across the site and on documents) */
+export async function saveLegalSettings(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireSection("settings");
+  const r = readLegal((k) => String(formData.get(k) ?? ""));
+  if ("error" in r) return { error: r.error };
+  await db.transaction(async (tx) => {
+    for (const [key, value] of Object.entries(r.rows)) {
+      await tx.insert(s.settings).values({ key, value }).onConflictDoUpdate({ target: s.settings.key, set: { value } });
+    }
+  });
+  invalidateCatalogCache();
+  revalidatePath("/admin/settings");
+  return { ok: true, message: "تم حفظ البيانات النظامية." };
 }
 
 /* ---------- VAT & pricing ---------- */
