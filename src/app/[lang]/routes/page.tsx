@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 import { Suspense } from "react";
 import { getLocale } from "@/i18n/server";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -6,7 +7,7 @@ import { TripSearch } from "@/components/site/trip-search";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
-  return { title: getDictionary(lang).routes.title };
+  return { title: getDictionary(lang).routes.title, alternates: pageAlternates(lang, "/routes") };
 }
 
 /** Routes & prices: choose from / to (or hourly) and the date, then the prices of every vehicle are shown. */

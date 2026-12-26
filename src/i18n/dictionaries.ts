@@ -534,8 +534,8 @@ export type Dictionary = typeof ar;
 
 const en: Dictionary = {
   meta: {
-    title: "Private transfers",
-    description: "Book your ride in Saudi Arabia",
+    title: "Private car transfers between Jeddah, Makkah and Madinah",
+    description: "Book a private car from the airport or your hotel to Makkah and Madinah, or hire a car with a driver by the hour. Clear fixed price, pay by bank transfer or cash.",
   },
   nav: {
     home: "Home",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -11,7 +12,7 @@ import { CheckIcon } from "@/components/icons";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
-  return { title: getDictionary(lang).packages.title };
+  return { title: getDictionary(lang).packages.title, alternates: pageAlternates(lang, "/packages") };
 }
 
 export default async function PackagesPage() {

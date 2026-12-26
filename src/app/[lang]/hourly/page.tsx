@@ -1,5 +1,6 @@
 import { getPriceRules } from "@/lib/price-rules-server";
 import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 import { countryOptions } from "@/lib/countries";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -16,7 +17,7 @@ import { DirArrow } from "@/components/icons";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
-  return { title: getDictionary(lang).hourly.title };
+  return { title: getDictionary(lang).hourly.title, alternates: pageAlternates(lang, "/hourly") };
 }
 
 /** Car with a driver for 10, 12 or 24 hours in a city. /ar/hourly?city=makkah&hours=12 (old links: ?from=<place>) */

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -10,7 +11,7 @@ import { BagIcon, PersonIcon, CheckIcon } from "@/components/icons";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
-  return { title: getDictionary(lang).fleet.title };
+  return { title: getDictionary(lang).fleet.title, alternates: pageAlternates(lang, "/fleet") };
 }
 
 export default async function FleetPage() {

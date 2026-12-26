@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     title: { default: `${brand.name[lang]} | ${t.meta.title}`, template: `%s | ${brand.name[lang]}` },
     description: t.meta.description,
     alternates: { languages: { ar: "/ar", en: "/en" } },
-    openGraph: { siteName: brand.name[lang], locale: lang === "ar" ? "ar_SA" : "en_US", type: "website" },
+    openGraph: { siteName: brand.name[lang], locale: lang === "ar" ? "ar_SA" : "en_US", type: "website", ...(brand.logoUrl ? { images: [brand.logoUrl] } : {}) },
     // the company logo as the tab icon (and the home-screen icon on phones)
     icons: favicons(brand.logoUrl),
   };

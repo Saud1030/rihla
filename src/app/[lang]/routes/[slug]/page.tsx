@@ -1,5 +1,6 @@
 import { getPriceRules } from "@/lib/price-rules-server";
 import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 import { countryOptions } from "@/lib/countries";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -18,7 +19,7 @@ import { DirArrow } from "@/components/icons";
 export async function generateMetadata({ params }: PageProps<"/[lang]/routes/[slug]">): Promise<Metadata> {
   const [lang, { slug }] = await Promise.all([getLocale(), params]);
   const route = await getRouteBySlug(slug);
-  return route ? { title: routeTitle(route, lang) } : {};
+  return route ? { title: routeTitle(route, lang), alternates: pageAlternates(lang, `/routes/${slug}`) } : {};
 }
 
 export default async function RoutePage({ params, searchParams }: PageProps<"/[lang]/routes/[slug]">) {
