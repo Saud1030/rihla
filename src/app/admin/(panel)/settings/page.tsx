@@ -34,7 +34,7 @@ async function Content() {
         <Card className="p-6" data-testid="legal-settings">
           <h2 className="font-semibold mb-1">البيانات النظامية (وزارة السياحة ووزارة التجارة)</h2>
           <p className="text-sm text-muted mb-4">
-            تظهر أعلى الموقع وأسفله وفي الصفحة الرئيسية وعلى الفواتير والسندات. اكتبها كما هي في الترخيص، والحقل الفارغ لا يظهر.
+            تظهر أسفل كل صفحات الموقع وعلى الفواتير والسندات. اكتبها كما هي في الترخيص، والحقل الفارغ لا يظهر.
           </p>
           <ActionForm action={saveLegalSettings} submitLabel="حفظ البيانات النظامية">
             <div className="grid sm:grid-cols-2 gap-4">

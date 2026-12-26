@@ -1257,6 +1257,8 @@ if (!ONLY || ONLY === "features") {
     const sizes = [];
     for (const l of ["ar", "en"]) {
       await page.goto(`${BASE}/${l}`, { waitUntil: "networkidle" });
+      // the box slides in: measure it once it has stopped
+      await page.getByTestId("booking-box").evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));
       const r = await page.getByTestId("booking-box").boundingBox();
       sizes.push({ x: Math.round(r.x), w: Math.round(r.width), h: Math.round(r.height) });
     }
@@ -1712,7 +1714,7 @@ if (!ONLY || ONLY === "features") {
       }
     }
   });
-  await check("official details: hidden until filled, the licence number needs its category, then shown on top, in the footer, at home and on the complaints page", async () => {
+  await check("official details: hidden until filled, the licence number needs its category, then shown in the footer and on the complaints page", async () => {
     const save = async (v) => {
       await a.goto(`${BASE}/admin/settings`, { waitUntil: "networkidle" });
       const f = a.getByTestId("legal-settings");
@@ -1731,12 +1733,12 @@ if (!ONLY || ONLY === "features") {
     await saved();
     try {
       await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" });
-      for (const id of ["official-strip", "official-details", "footer-legal"]) {
+      for (const id of ["footer-legal"]) {
         const x = await page.getByTestId(id).textContent();
         assert(x.includes("73100001") && x.includes("خدمات سفر وسياحة عام") && x.includes("شركة الاختبار"), `${id}: ${x}`);
       }
       await page.goto(`${BASE}/en`, { waitUntil: "networkidle" });
-      assert((await page.getByTestId("official-strip").textContent()).includes("General Travel and Tourism Services"), "category in English");
+      assert((await page.getByTestId("footer-legal").textContent()).includes("General Travel and Tourism Services"), "category in English");
       await page.goto(`${BASE}/ar/complaints`, { waitUntil: "networkidle" });
       const c = await page.textContent("main");
       assert(c.includes("930") && c.includes("خلال يوم"), "tourism centre and reply time");
