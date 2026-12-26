@@ -221,6 +221,9 @@ const ar = {
   packages: {
     nav: "الباقات",
     title: "الباقات",
+    featured: "أبرز الباقات",
+    all: "كل الباقات",
+    topBooked: "الأكثر حجزًا",
     lead: "باقات جاهزة بسعر ثابت، وتقدر تدفعها على دفعات.",
     installments: "على {n} دفعات",
     oneShot: "دفعة واحدة",
@@ -745,6 +748,9 @@ const en: Dictionary = {
   packages: {
     nav: "Packages",
     title: "Packages",
+    featured: "Featured packages",
+    all: "All packages",
+    topBooked: "Most booked",
     lead: "Ready-made packages at a fixed price, payable in installments.",
     installments: "In {n} payments",
     oneShot: "One payment",

@@ -64,7 +64,7 @@ async function BrandShell({ lang, children }: { lang: Locale; children: React.Re
         <SiteFooter lang={lang} t={t} brand={brand} />
         <ChatLauncher lang={lang} t={t} />
         <Suspense fallback={null}>
-          <RouteLoader label={lang === "ar" ? "جارٍ التحميل…" : "Loading…"} mark={brand.mark[lang]} />
+          <RouteLoader label={lang === "ar" ? "جارٍ التحميل…" : "Loading…"} />
         </Suspense>
       </div>
     </CurrencyProvider>
