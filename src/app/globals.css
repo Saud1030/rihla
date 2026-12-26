@@ -541,7 +541,7 @@ li:hover > .chart-tip { opacity: 1; }
   .morph[data-busy] .mb-ring { transition-delay: 0s; animation-duration: 1.6s; }
 }
 
-/* ---------- Top of the site: notice, official line and menu, always in place ---------- */
+/* ---------- Top of the site: notice and menu, always in place ---------- */
 .site-top {
   position: sticky;
   top: 0;
@@ -553,7 +553,7 @@ li:hover > .chart-tip { opacity: 1; }
 ::view-transition-old(site-top) { display: none; }
 ::view-transition-new(site-top) { animation: none; }
 /* a link to a part of the page (#search, #cancellation) stops below the fixed bar */
-html:has(.site-top) { scroll-padding-top: 9rem; }
+html:has(.site-top) { scroll-padding-top: 7rem; }
 .site-nav-link {
   display: flex;
   align-items: center;

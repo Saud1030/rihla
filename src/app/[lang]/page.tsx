@@ -22,7 +22,6 @@ import { ReviewsSection } from "@/components/site/reviews-section";
 import { pageAlternates, jsonLd } from "@/lib/seo";
 import { companyDetails } from "@/lib/company";
 import { site } from "@/config/site";
-import { OfficialDetails } from "@/components/site/legal-parts";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
@@ -150,13 +149,6 @@ export default async function HomePage() {
       <Suspense fallback={null}>
         <ReviewsSection lang={lang} t={t} />
       </Suspense>
-
-      {/* Who the company is, as registered */}
-      <section className="mx-auto max-w-7xl px-4 pt-16" data-reveal>
-        <Suspense fallback={null}>
-          <OfficialDetails lang={lang} />
-        </Suspense>
-      </section>
 
       {/* Contact */}
       <section className="mx-auto max-w-7xl px-4 pt-16" data-reveal>
