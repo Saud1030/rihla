@@ -1,14 +1,14 @@
 import { KingdomMap } from "./kingdom-map";
 
-/** Shown while a page loads: the map of the Kingdom draws itself while a car drives along a moving road below it. */
+/** Shown while a page loads: the map of the Kingdom with a light on its border, while a car drives along a moving road below it. */
 export function CarLoader({ label = "" }: { label?: string }) {
   return (
     <div className="car-loader" role="status" aria-live="polite" data-testid="car-loader">
       <KingdomMap />
       <div className="road" aria-hidden>
-        <span className="speed" style={{ bottom: "62px", width: "48px" }} />
-        <span className="speed" style={{ bottom: "44px", width: "72px", animationDelay: "0.25s" }} />
-        <span className="speed" style={{ bottom: "80px", width: "34px", animationDelay: "0.45s" }} />
+        <span className="speed" style={{ bottom: "44px", width: "34px" }} />
+        <span className="speed" style={{ bottom: "31px", width: "52px", animationDelay: "0.25s" }} />
+        <span className="speed" style={{ bottom: "57px", width: "24px", animationDelay: "0.45s" }} />
         <div className="car">
           <svg viewBox="0 0 160 64" width="100%" fill="none" aria-hidden>
             {/* body */}
