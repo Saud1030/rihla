@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -46,6 +47,22 @@ async function View({ lang, t, params }: { lang: Locale; t: Dictionary; params: 
     <div className="mt-4 grid gap-8 md:grid-cols-[1fr_340px] items-start">
       <section>
         <h1 className="text-3xl font-semibold">{p.name}</h1>
+        {p.images.length > 0 && (
+          <div className="mt-5 space-y-2" data-testid="package-gallery">
+            <Image src={p.images[0]} alt={p.name} width={1200} height={750} className="w-full aspect-[16/9] object-cover rounded-xl border border-line" unoptimized priority />
+            {p.images.length > 1 && (
+              <ul className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                {p.images.slice(1).map((src, i) => (
+                  <li key={src}>
+                    <a href={src} target="_blank" rel="noreferrer">
+                      <Image src={src} alt={`${p.name} ${i + 2}`} width={320} height={200} className="w-full aspect-[16/10] object-cover rounded-lg border border-line" unoptimized />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <div className="mt-6 bg-paper border border-line rounded-xl p-5">
           <PackageForm
             lang={lang}
