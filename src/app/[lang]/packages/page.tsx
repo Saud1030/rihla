@@ -6,6 +6,7 @@ import { getLocale } from "@/i18n/server";
 import { getDictionary, type Dictionary, type Locale } from "@/i18n/dictionaries";
 import { activePackages } from "@/lib/packages";
 import { packageView } from "@/lib/package-view";
+import { packageImages } from "@/lib/package-images";
 import { formatNumber, formatSAR } from "@/lib/format";
 import { CheckIcon } from "@/components/icons";
 
@@ -31,12 +32,14 @@ export default async function PackagesPage() {
 async function List({ lang, t }: { lang: Locale; t: Dictionary }) {
   const rows = await activePackages();
   if (!rows.length) return <p className="mt-8 text-muted">{t.packages.none}</p>;
-  const views = await Promise.all(rows.map((p) => packageView(p, lang)));
+  const photos = await packageImages(rows.map((p) => p.id));
+  const views = await Promise.all(rows.map((p) => packageView(p, lang, (photos.get(p.id) ?? []).map((i) => i.url))));
   return (
     <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="package-list" data-reveal-items>
       {views.map((p) => (
         <li key={p.id} className="lift bg-paper border border-line rounded-2xl p-6 flex flex-col" data-package={p.id}>
-          {p.vehicle && <Image src={p.vehicle.image} alt="" width={240} height={100} className="w-full max-w-52 h-auto mx-auto rtl:-scale-x-100" unoptimized />}
+          {p.images[0] && <Image src={p.images[0]} alt={p.name} width={640} height={400} className="-mx-6 -mt-6 mb-4 w-[calc(100%+3rem)] max-w-none aspect-[16/10] object-cover rounded-t-2xl" unoptimized />}
+          {!p.images[0] && p.vehicle && <Image src={p.vehicle.image} alt="" width={240} height={100} className="w-full max-w-52 h-auto mx-auto rtl:-scale-x-100" unoptimized />}
           <h2 className="mt-3 text-xl font-semibold">{p.name}</h2>
           <p className="mt-1 text-sm text-muted">
             {[p.vehicle?.name, t.packages.upTo.replace("{n}", formatNumber(p.passengers, lang))].filter(Boolean).join(" · ")}

@@ -10,6 +10,8 @@ import { addPackage, deletePackage, savePackage, togglePackage } from "../../pac
 import { ActionForm } from "@/components/admin/action-form";
 import { Card, Field, PageHeader, Skeleton } from "@/components/admin/ui";
 import type { PackageRow } from "@/db/schema";
+import { packageImages, type PackageImage } from "@/lib/package-images";
+import { PackageImagesField } from "@/components/admin/package-images-field";
 
 export default function PackagesAdminPage() {
   return (
@@ -26,10 +28,11 @@ type VehicleOption = { id: number; name: string };
 
 async function Packages() {
   await requireSection("catalog");
-  const [rows, vehicles, st] = await Promise.all([
+  const [rows, vehicles, st, images] = await Promise.all([
     db.select().from(s.packages).orderBy(asc(s.packages.sortOrder), asc(s.packages.id)),
     db.select({ id: s.vehicles.id, name: s.vehicles.nameAr }).from(s.vehicles).orderBy(asc(s.vehicles.sortOrder)),
     getSettings(),
+    packageImages(),
   ]);
   const rate = parseVatConfig(st).rateBp;
 
@@ -42,7 +45,7 @@ async function Packages() {
       <Card className="p-6" data-testid="package-add">
         <h2 className="font-semibold mb-4">إضافة باقة</h2>
         <ActionForm action={addPackage} submitLabel="إضافة الباقة">
-          <PackageFields vehicles={vehicles} />
+          <PackageFields vehicles={vehicles} images={[]} />
         </ActionForm>
       </Card>
 
@@ -77,7 +80,7 @@ async function Packages() {
                     <summary className="cursor-pointer text-sm text-sign">تعديل</summary>
                     <ActionForm action={savePackage} submitLabel="حفظ" className="mt-3 space-y-4">
                       <input type="hidden" name="id" value={p.id} />
-                      <PackageFields p={p} vehicles={vehicles} />
+                      <PackageFields p={p} vehicles={vehicles} images={images.get(p.id) ?? []} />
                     </ActionForm>
                   </details>
                 </Card>
@@ -90,7 +93,7 @@ async function Packages() {
   );
 }
 
-function PackageFields({ p, vehicles }: { p?: PackageRow; vehicles: VehicleOption[] }) {
+function PackageFields({ p, vehicles, images }: { p?: PackageRow; vehicles: VehicleOption[]; images: PackageImage[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <Field label="اسم الباقة">
@@ -130,6 +133,7 @@ function PackageFields({ p, vehicles }: { p?: PackageRow; vehicles: VehicleOptio
       <Field label="الترتيب">
         <input name="sortOrder" type="number" defaultValue={p?.sortOrder ?? 0} dir="ltr" className="field text-start" />
       </Field>
+      <PackageImagesField saved={images} />
     </div>
   );
 }

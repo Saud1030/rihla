@@ -8,6 +8,7 @@ import { requireSection } from "@/lib/auth";
 import { invalidateCatalogCache } from "@/lib/catalog";
 import { MAX_INSTALLMENTS, markInstallmentPaid, sendInstallmentLink } from "@/lib/packages";
 import { sarToHalalas } from "@/lib/money-input";
+import { deletePackageImages, packageImages, readPackageImages, savePackageImages } from "@/lib/package-images";
 import type { ActionState } from "./actions";
 
 const digits = (v: FormDataEntryValue | null) => String(v ?? "").replace(/[٠-٩]/g, (c) => String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).trim();
@@ -41,7 +42,17 @@ export async function addPackage(_prev: ActionState, formData: FormData): Promis
   await requireSection("catalog");
   const r = readPackage(formData);
   if ("error" in r) return { error: r.error };
-  await db.insert(s.packages).values(r.values);
+  // the photos are checked before anything is saved
+  const imgs = await readPackageImages(formData, []);
+  if ("error" in imgs) return { error: imgs.error };
+  const [{ id }] = await db.insert(s.packages).values(r.values).returning({ id: s.packages.id });
+  try {
+    await savePackageImages(id, [], imgs);
+  } catch (e) {
+    console.error("addPackage: saving photos failed", e);
+    done();
+    return { error: "أُضيفت الباقة لكن تعذّر حفظ الصور. افتح «تعديل» وأضفها مرة ثانية." };
+  }
   done();
   return { ok: true, message: `تمت إضافة الباقة «${r.values.nameAr}».` };
 }
@@ -50,8 +61,19 @@ export async function savePackage(_prev: ActionState, formData: FormData): Promi
   await requireSection("catalog");
   const r = readPackage(formData);
   if ("error" in r) return { error: r.error };
-  const rows = await db.update(s.packages).set(r.values).where(eq(s.packages.id, Number(formData.get("id") ?? 0))).returning({ id: s.packages.id });
+  const id = Number(formData.get("id") ?? 0);
+  const current = (await packageImages([id])).get(id)?.map((i) => i.n) ?? [];
+  const imgs = await readPackageImages(formData, current);
+  if ("error" in imgs) return { error: imgs.error };
+  const rows = await db.update(s.packages).set(r.values).where(eq(s.packages.id, id)).returning({ id: s.packages.id });
   if (!rows.length) return { error: "الباقة غير موجودة." };
+  try {
+    await savePackageImages(id, current, imgs);
+  } catch (e) {
+    console.error("savePackage: saving photos failed", e);
+    done();
+    return { error: "حُفظت بيانات الباقة لكن تعذّر حفظ الصور. حاول مرة ثانية." };
+  }
   done();
   return { ok: true, message: "تم حفظ الباقة." };
 }
@@ -66,7 +88,9 @@ export async function togglePackage(_prev: ActionState, formData: FormData): Pro
 
 export async function deletePackage(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireSection("catalog");
-  await db.delete(s.packages).where(eq(s.packages.id, Number(formData.get("id") ?? 0)));
+  const id = Number(formData.get("id") ?? 0);
+  await db.delete(s.packages).where(eq(s.packages.id, id));
+  await deletePackageImages(id);
   done();
   return { ok: true, message: "تم حذف الباقة. الحجوزات السابقة تبقى كما هي." };
 }
