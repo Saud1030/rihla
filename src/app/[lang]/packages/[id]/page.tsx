@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -14,6 +13,7 @@ import { countryOptions } from "@/lib/countries";
 import { packageView } from "@/lib/package-view";
 import { formatNumber, formatSAR } from "@/lib/format";
 import { createPackageBooking } from "@/app/actions/package";
+import { PhotoSwiper } from "@/components/site/swipe-row";
 import { PackageForm } from "@/components/site/package-form";
 import { CheckIcon } from "@/components/icons";
 
@@ -48,19 +48,8 @@ async function View({ lang, t, params }: { lang: Locale; t: Dictionary; params: 
       <section>
         <h1 className="text-3xl font-semibold">{p.name}</h1>
         {p.images.length > 0 && (
-          <div className="mt-5 space-y-2" data-testid="package-gallery">
-            <Image src={p.images[0]} alt={p.name} width={1600} height={900} className="h-auto w-full rounded-xl border border-line" unoptimized priority />
-            {p.images.length > 1 && (
-              <ul className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                {p.images.slice(1).map((src, i) => (
-                  <li key={src}>
-                    <a href={src} target="_blank" rel="noreferrer">
-                      <Image src={src} alt={`${p.name} ${i + 2}`} width={320} height={180} className="w-full aspect-video object-contain rounded-lg border border-line" unoptimized />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className="mt-5">
+            <PhotoSwiper photos={p.images} name={p.name} labels={t.home.banners} />
           </div>
         )}
         <div className="mt-6 bg-paper border border-line rounded-xl p-5">

@@ -10,6 +10,7 @@ import { packageView } from "@/lib/package-view";
 import { packageImages } from "@/lib/package-images";
 import { packageCities } from "@/lib/package-places";
 import { formatSAR } from "@/lib/format";
+import { FeaturedPackages } from "@/components/site/featured-packages";
 import { HeroSlides } from "@/components/site/hero-slides";
 import { PackageCard } from "@/components/site/package-card";
 import { PackageBrowser, type FilterGroup } from "@/components/site/package-browser";
@@ -80,6 +81,8 @@ async function Content({ lang, t }: { lang: Locale; t: Dictionary }) {
         </div>
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-2 bg-amber" />
       </header>
+      {/* with only a few packages the list right below already shows them all */}
+      <FeaturedPackages lang={lang} t={t} min={4} className="mt-12" />
       <div className="mt-12">
         {list.length ? (
           <PackageBrowser
