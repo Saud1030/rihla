@@ -22,11 +22,7 @@ import { ReviewsSection } from "@/components/site/reviews-section";
 import { pageAlternates, jsonLd } from "@/lib/seo";
 import { companyDetails } from "@/lib/company";
 import { site } from "@/config/site";
-import { featuredPackages } from "@/lib/packages";
-import { packageView } from "@/lib/package-view";
-import { packageImages } from "@/lib/package-images";
-import { packageCities } from "@/lib/package-places";
-import { PackageCard } from "@/components/site/package-card";
+import { FeaturedPackages } from "@/components/site/featured-packages";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
@@ -105,7 +101,7 @@ export default async function HomePage() {
 
       {/* The top packages (nothing shows while there are none) */}
       <Suspense fallback={null}>
-        <FeaturedPackages lang={lang} t={t} />
+        <FeaturedPackages lang={lang} t={t} link className="mx-auto max-w-7xl px-4 py-12" />
       </Suspense>
 
       {/* The numbers strip (Admin -> Appearance) */}
@@ -191,33 +187,6 @@ function SearchFormSkeleton() {
       <div className="h-[72px] rounded-lg bg-white/10" />
       <div className="h-[46px] rounded-lg bg-amber/60 sm:col-span-2" />
     </div>
-  );
-}
-
-async function FeaturedPackages({ lang, t }: { lang: Locale; t: Dictionary }) {
-  const top = await featuredPackages(3);
-  if (!top.length) return null;
-  const [photos, cities] = await Promise.all([packageImages(top.map((x) => x.p.id)), getCities()]);
-  const views = await Promise.all(top.map((x) => packageView(x.p, lang, (photos.get(x.p.id) ?? []).map((i) => i.url))));
-  return (
-    <section className="mx-auto max-w-7xl px-4 py-12" data-testid="featured-packages">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3" data-reveal>
-        <div>
-          <h2 className="text-2xl md:text-3xl font-semibold">{t.packages.featured}</h2>
-          <p className="mt-1 text-muted">{t.packages.lead}</p>
-        </div>
-        <Link href={`/${lang}/packages`} className="btn btn-ghost">
-          {t.packages.all}
-        </Link>
-      </div>
-      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" data-reveal-items>
-        {views.map((p, i) => (
-          <li key={p.id}>
-            <PackageCard p={p} cities={packageCities(`${top[i].p.nameAr} ${top[i].p.nameEn}`, cities)} lang={lang} t={t} title="h3" badge={i === 0 && top[0].booked > 0 ? t.packages.topBooked : undefined} />
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

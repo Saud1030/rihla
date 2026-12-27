@@ -1750,18 +1750,18 @@ if (!ONLY || ONLY === "features") {
       await saved();
     }
   });
-  await check("home: the three top packages, the most booked first with its badge, else in the panel's order; hidden while there are none", async () => {
+  await check("home: the top packages, the most booked first with its badge, else in the panel's order; hidden while there are none", async () => {
     const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
     sql("update packages set active=false");
     const ids = [1, 2, 3, 4].map((n) => sql(`insert into packages(name_ar, name_en, details_ar, price, sort_order) values('باقة مميزة ${n}', 'Top ${n}', E'أ\\nب\\nج\\nد\\nهـ', ${n}0000, ${n}) returning id`).split("\n")[0]);
     const names = async () => { await touchCache(); await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" }); return page.getByTestId("featured-packages").locator("h3").allTextContents(); };
     let ref;
     try {
-      eq((await names()).join("|"), "باقة مميزة 1|باقة مميزة 2|باقة مميزة 3", "three, in the panel's order");
+      eq((await names()).join("|"), "باقة مميزة 1|باقة مميزة 2|باقة مميزة 3|باقة مميزة 4", "in the panel's order");
       eq(await page.getByTestId("featured-packages").getByText("الأكثر حجزًا").count(), 0, "no badge without bookings");
       ref = await makeBooking(page, { date: inDays(3) });
       sql(`update bookings set package_id=${ids[3]}, status='paid' where ref='${ref}'`);
-      eq((await names()).join("|"), "باقة مميزة 4|باقة مميزة 1|باقة مميزة 2", "the booked one leads");
+      eq((await names()).join("|"), "باقة مميزة 4|باقة مميزة 1|باقة مميزة 2|باقة مميزة 3", "the booked one leads");
       eq(await page.locator(`[data-package="${ids[3]}"]`).getByText("الأكثر حجزًا").count(), 1, "badge");
       await page.locator(`[data-package="${ids[0]}"]`).getByRole("link").click();
       await page.waitForURL(new RegExp(`/ar/packages/${ids[0]}$`), { waitUntil: "commit" });
@@ -1829,6 +1829,67 @@ if (!ONLY || ONLY === "features") {
     } finally {
       await phone.close();
       sql(`delete from assets where key='package:${id}:1'; delete from packages where id=${id}`);
+      await touchCache();
+    }
+  });
+
+  await check("swipe: a package's photos and the top packages move sideways in place, in Arabic and English", async () => {
+    const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
+    sql("update packages set active=false");
+    const ids = [1, 2, 3, 4, 5].map((n) => sql(`insert into packages(name_ar, name_en, price, sort_order) values('باقة سحب ${n}', 'Swipe ${n}', 100000, ${n}) returning id`).split("\n")[0]);
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+    for (const n of [1, 2, 3]) sql(`insert into assets(key, mime, data) values('package:${ids[0]}:${n}', 'image/png', decode('${png}', 'base64'))`);
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+    const p = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(p);
+    // a finger across the middle of the element; dx > 0 = to the right
+    const drag = async (loc, dx) => {
+      await loc.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      const b = await loc.boundingBox();
+      const [x0, y] = [195 - dx / 2, b.y + Math.min(b.height / 2, 100)];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y }] });
+      for (let k = 1; k <= 12; k++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + (dx * k) / 12, y }] });
+        await p.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await p.waitForTimeout(900);
+    };
+    try {
+      await touchCache();
+      for (const [lang, fwd, next] of [["ar", 220, "التالي"], ["en", -220, "Next"]]) {
+        const url = `${BASE}/${lang}/packages/${ids[0]}`;
+        await p.goto(url, { waitUntil: "networkidle" });
+        const at = () => p.getByTestId("photo-thumbs").locator("button").evaluateAll((b) => b.findIndex((x) => x.getAttribute("aria-current") === "true"));
+        eq(await at(), 0, "first photo");
+        await drag(p.getByTestId("photo-track"), fwd);
+        eq(await at(), 1, `${lang}: a swipe brings the second photo`);
+        await drag(p.getByTestId("photo-track"), -fwd);
+        eq(await at(), 0, `${lang}: and back`);
+        await p.getByTestId("photo-thumbs").locator("button").nth(2).tap();
+        await p.waitForTimeout(1000);
+        eq(await at(), 2, `${lang}: a small photo brings its large one`);
+        eq(p.url(), url, "still on the package");
+        eq(ctx.pages().length, 1, "no new tab");
+        for (const path of [`/${lang}/packages`, `/${lang}`]) {
+          await p.goto(BASE + path, { waitUntil: "networkidle" });
+          const sec = p.getByTestId("featured-packages");
+          const pos = () => sec.getByTestId("card-row").evaluate((e) => Math.abs(Math.round(e.scrollLeft)));
+          eq(await sec.locator("h3").count(), 5, "five top packages on " + path);
+          await drag(sec.getByTestId("card-row"), fwd);
+          const one = await pos();
+          assert(one > 200, `${path}: a swipe moves the row: ${one}`);
+          await sec.getByRole("button", { name: next, exact: true }).tap();
+          await p.waitForTimeout(1000);
+          assert((await pos()) > one + 200, `${path}: the arrow moves it on`);
+          eq(p.url(), BASE + path, "still on the page");
+          eq(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "the page itself stays put");
+        }
+      }
+    } finally {
+      await ctx.close();
+      sql(`delete from assets where key like 'package:${ids[0]}:%'; delete from packages where id in (${ids.join(",")})`);
+      if (saved) sql(`update packages set active=true where id in (${saved})`);
       await touchCache();
     }
   });
