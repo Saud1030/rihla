@@ -232,6 +232,7 @@ async function main() {
       .insert(s.adminUsers)
       .values({ email: email.toLowerCase(), name: "Admin", passwordHash: await bcrypt.hash(password, 12) })
       .onConflictDoNothing();
+    await resetAdminPasswordOnce(email.toLowerCase(), password);
   } else {
     console.warn("ADMIN_EMAIL / ADMIN_PASSWORD not set, skipping admin user");
   }
@@ -240,6 +241,31 @@ async function main() {
   const [{ n: cityCount }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.cities);
   console.log(`Seed done: ${cityCount} cities, ${locRows.length} destinations, ${vehRows.length} vehicles, ${routeRows.length} routes, ${count} trips`);
   await client.end();
+}
+
+/**
+ * One-time reset asked for by the owner: gives the ADMIN_EMAIL account the password now in ADMIN_PASSWORD.
+ * The marker row makes it run once only, so a password changed later in the panel is never overwritten.
+ * Touches the password of that one account and nothing else. To be removed once the owner is back in.
+ */
+async function resetAdminPasswordOnce(email: string, password: string) {
+  const passwordHash = await bcrypt.hash(password, 12);
+  const result = await db.transaction(async (tx) => {
+    const marker = await tx
+      .insert(s.settings)
+      .values({ key: "adminPasswordReset:2026-12-27", value: "done" })
+      .onConflictDoNothing()
+      .returning({ key: s.settings.key });
+    if (!marker.length) return "already done, skipped";
+    const rows = await tx
+      .update(s.adminUsers)
+      .set({ passwordHash })
+      .where(eq(s.adminUsers.email, email))
+      .returning({ role: s.adminUsers.role, active: s.adminUsers.active });
+    if (rows.length !== 1) throw new Error(`admin password reset: expected 1 account, found ${rows.length}`);
+    return `done (role ${rows[0].role}, active ${rows[0].active})`;
+  });
+  console.log(`Admin password reset: ${result}`);
 }
 
 main().catch(async (e) => {
