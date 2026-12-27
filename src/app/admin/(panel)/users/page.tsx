@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requireSection } from "@/lib/auth";
@@ -7,6 +8,13 @@ import { deleteUser } from "../../user-actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { UserFields } from "@/components/admin/user-fields";
 import { Card, PageHeader, Skeleton } from "@/components/admin/ui";
+
+const FILTERS = [
+  ["", "الكل"],
+  ["owner", "المدراء"],
+  ["driver", "السائقين"],
+  ["staff", "الموظفين"],
+] as const;
 
 export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
   return (
@@ -41,6 +49,9 @@ async function Users({ searchParams }: { searchParams: Promise<Record<string, st
   const driverName = new Map(drivers.map((d) => [d.id, d.name]));
   const secLabel = new Map<string, string>(SECTIONS.map((x) => [x.key, x.label]));
 
+  const filter = FILTERS.find(([key]) => key === sp.role)?.[0] ?? "";
+  const shown = filter ? users.filter((u) => u.role === filter) : users;
+
   return (
     <div className="space-y-6 max-w-4xl">
       <p className="text-muted max-w-[70ch]">
@@ -56,8 +67,23 @@ async function Users({ searchParams }: { searchParams: Promise<Record<string, st
         <UserFields key={`new-${users.length}`} drivers={drivers} />
       </Card>
 
+      <nav aria-label="تصفية الحسابات" data-testid="user-filter" className="flex flex-wrap gap-2">
+        {FILTERS.map(([key, label]) => (
+          <Link
+            key={key || "all"}
+            href={key ? `/admin/users?role=${key}` : "/admin/users"}
+            scroll={false}
+            aria-current={filter === key ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${filter === key ? "bg-ink text-white border-ink" : "border-line hover:border-ink"}`}
+          >
+            {label} ({key ? users.filter((u) => u.role === key).length : users.length})
+          </Link>
+        ))}
+      </nav>
+      {shown.length === 0 && <p className="text-muted">لا توجد حسابات من هذا النوع.</p>}
+
       <ul className="space-y-3" data-testid="user-list">
-        {users.map((u) => (
+        {shown.map((u) => (
           <li key={u.id}>
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
