@@ -3072,6 +3072,23 @@ if (!ONLY || ONLY === "drivers") {
     await sp.context().close();
   });
 
+  await check("users: filter by managers, drivers and staff", async () => {
+    await a.goto(`${BASE}/admin/users`, { waitUntil: "networkidle" });
+    const nav = a.getByTestId("user-filter");
+    const rows = a.getByTestId("user-list").locator(":scope > li");
+    for (const [role, label] of [["driver", "السائقين"], ["owner", "المدراء"], ["staff", "الموظفين"]]) {
+      const n = sql(`select count(*) from admin_users where role='${role}'`);
+      await nav.getByRole("link", { name: `${label} (${n})` }).click();
+      await a.waitForURL(new RegExp(`role=${role}$`));
+      await nav.locator(`a[aria-current="page"][href$="role=${role}"]`).waitFor();
+      eq(String(await rows.count()), n, `${role} rows`);
+    }
+    await nav.getByRole("link", { name: /^الكل/ }).click();
+    await a.waitForURL(/\/admin\/users$/);
+    await nav.locator('a[aria-current="page"][href$="/users"]').waitFor();
+    eq(String(await rows.count()), sql("select count(*) from admin_users"), "all rows");
+  });
+
   await check("owner can't remove the last owner or lock himself out", async () => {
     await a.goto(`${BASE}/admin/users`, { waitUntil: "networkidle" });
     const me = a.getByTestId("user-list").locator("li").filter({ hasText: "(أنت)" });
