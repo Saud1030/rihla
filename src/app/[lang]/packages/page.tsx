@@ -10,6 +10,7 @@ import { packageView } from "@/lib/package-view";
 import { packageImages } from "@/lib/package-images";
 import { packageCities } from "@/lib/package-places";
 import { formatSAR } from "@/lib/format";
+import { HeroSlides } from "@/components/site/hero-slides";
 import { PackageCard } from "@/components/site/package-card";
 import { PackageBrowser, type FilterGroup } from "@/components/site/package-browser";
 
@@ -50,7 +51,8 @@ async function Content({ lang, t }: { lang: Locale; t: Dictionary }) {
   const list = await Promise.all(
     rows.map(async (r) => ({ v: await packageView(r, lang, (photos.get(r.id) ?? []).map((i) => i.url)), cities: packageCities(`${r.nameAr} ${r.nameEn}`, cities), car: r.vehicleId })),
   );
-  const cover = list.find((x) => x.v.images[0])?.v.images[0];
+  // the first photo of each package, taking turns behind the title
+  const covers = list.flatMap((x) => x.v.images.slice(0, 1));
   const T = t.packages;
 
   const cars = new Map(list.filter((x) => x.v.vehicle).map((x) => [String(x.car), x.v.vehicle!.name]));
@@ -67,8 +69,9 @@ async function Content({ lang, t }: { lang: Locale; t: Dictionary }) {
   return (
     <>
       <header className="relative isolate flex min-h-[22rem] flex-col justify-end overflow-hidden rounded-3xl bg-[#0a0908] p-6 text-white md:min-h-[34rem] md:p-12" data-testid="packages-hero">
-        {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded photo or the site's own skyline */}
-        <img src={cover ?? "/hero/skyline-dark-2560.webp"} alt="" fetchPriority="high" className="absolute inset-0 -z-10 size-full object-cover" />
+        <div className="absolute inset-0 -z-10" aria-hidden="true">
+          <HeroSlides urls={covers.length ? covers : ["/hero/skyline-dark-2560.webp"]} animate seconds={5} />
+        </div>
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
         <h1 className="max-w-[14ch] text-4xl font-bold leading-tight sm:text-5xl md:text-7xl">{T.heroTitle}</h1>
         <p className="mt-4 text-lg font-semibold md:text-xl">{T.lead}</p>

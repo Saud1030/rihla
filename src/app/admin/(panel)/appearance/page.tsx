@@ -204,7 +204,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
         </p>
         <ActionForm action={savePromoVideo} submitLabel="حفظ إعدادات الفيديو" pendingLabel="جارٍ الحفظ…" className="space-y-4 mb-6">
           <label className="flex items-center gap-2 font-medium">
-            <input type="checkbox" name="on" defaultChecked={st.promo_video_on === "1"} className="size-4 accent-sign" />
+            <input type="checkbox" name="on" defaultChecked={st.promo_video_show === "1"} className="size-4 accent-sign" />
             إظهار الفيديو في الصفحة الرئيسية
           </label>
           <div className="grid gap-3 sm:grid-cols-2">

@@ -103,6 +103,11 @@ export default async function HomePage() {
         </dl>
       </section>
 
+      {/* The top packages (nothing shows while there are none) */}
+      <Suspense fallback={null}>
+        <FeaturedPackages lang={lang} t={t} />
+      </Suspense>
+
       {/* The numbers strip (Admin -> Appearance) */}
       <Suspense fallback={null}>
         <Stats lang={lang} />
@@ -120,11 +125,6 @@ export default async function HomePage() {
 
       <Suspense fallback={null}>
         <PromoVideo lang={lang} place="after-banners" />
-      </Suspense>
-
-      {/* The top packages (nothing shows while there are none) */}
-      <Suspense fallback={null}>
-        <FeaturedPackages lang={lang} t={t} />
       </Suspense>
 
       {/* Fleet by group size */}
@@ -200,7 +200,7 @@ async function FeaturedPackages({ lang, t }: { lang: Locale; t: Dictionary }) {
   const [photos, cities] = await Promise.all([packageImages(top.map((x) => x.p.id)), getCities()]);
   const views = await Promise.all(top.map((x) => packageView(x.p, lang, (photos.get(x.p.id) ?? []).map((i) => i.url))));
   return (
-    <section className="mx-auto max-w-7xl px-4 pt-16" data-testid="featured-packages">
+    <section className="mx-auto max-w-7xl px-4 py-12" data-testid="featured-packages">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3" data-reveal>
         <div>
           <h2 className="text-2xl md:text-3xl font-semibold">{t.packages.featured}</h2>
@@ -291,7 +291,7 @@ async function Stats({ lang }: { lang: Locale }) {
 
 async function PromoVideo({ lang, place }: { lang: Locale; place: "top" | "after-banners" }) {
   const [st, have] = await Promise.all([getSettings(), promoVideoVersions()]);
-  if (st.promo_video_on !== "1") return null;
+  if (st.promo_video_show !== "1") return null;
   if ((st.promo_video_place === "top" ? "top" : "after-banners") !== place) return null;
   const { vertical, horizontal } = pickVideos(have, lang);
   if (!vertical || !horizontal) return null;

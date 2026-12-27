@@ -1773,6 +1773,35 @@ if (!ONLY || ONLY === "features") {
     if (saved) sql(`update packages set active=true where id in (${saved})`);
     await touchCache();
   });
+  await check("packages page: the photos behind the title take turns every 5 seconds; packages sit above the banners on the home page", async () => {
+    const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
+    sql("update packages set active=false");
+    const ids = [1, 2, 3].map((n) => sql(`insert into packages(name_ar, name_en, price, sort_order) values('باقة صورة ${n}', 'Photo ${n}', 100000, ${n}) returning id`).split("\n")[0]);
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+    for (const id of ids.slice(0, 2)) sql(`insert into assets(key, mime, data) values('package:${id}:1', 'image/png', decode('${png}', 'base64'))`);
+    try {
+      await touchCache();
+      await page.goto(`${BASE}/ar/packages`, { waitUntil: "networkidle" });
+      const on = page.getByTestId("packages-hero").locator("img.opacity-100");
+      const seen = async (id, ms) => page.waitForFunction((x) => document.querySelector('[data-testid="packages-hero"] img.opacity-100')?.getAttribute("src")?.includes(`/packages/${x}/`), id, { timeout: ms });
+      await seen(ids[0], 2000);
+      eq(await on.count(), 1, "one photo at a time");
+      const t0 = Date.now();
+      await seen(ids[1], 9000);
+      await seen(ids[0], 9000);
+      const took = Date.now() - t0;
+      assert(took > 5000 && took < 13000, "about five seconds each: " + took);
+      await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" });
+      const y = (id) => page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().top + scrollY);
+      const top = await y("featured-packages");
+      for (const id of ["home-stats", "home-banners"]) if (await page.getByTestId(id).count()) assert(top < (await y(id)), "above " + id);
+    } finally {
+      sql(`delete from assets where key in (${ids.map((x) => `'package:${x}:1'`).join(",")})`);
+      sql(`delete from packages where id in (${ids.join(",")})`);
+      if (saved) sql(`update packages set active=true where id in (${saved})`);
+    }
+  });
+
   await check("packages page: filters by destination, car and price beside the cards; clear all; load more; hidden behind a button on phones", async () => {
     const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
     sql("update packages set active=false");
@@ -2224,7 +2253,10 @@ if (!ONLY || ONLY === "features") {
     eq(await heroCard().getByTestId("hero-list").locator("li").count(), 2, "listed");
     await page.goto(`${BASE}/ar`, { waitUntil: "networkidle" });
     const bg = page.getByTestId("hero-bg");
+    // the second photo is fetched after the first, then takes its turn
+    await bg.locator("img").nth(1).waitFor({ state: "attached", timeout: 5000 });
     eq(await bg.locator("img").count(), 2, "both photos on the site");
+    await bg.locator("img.opacity-100").and(bg.locator("img").nth(1)).waitFor({ state: "attached", timeout: 40000 });
     eq(await bg.locator("[data-animate]").getAttribute("data-animate"), "1", "moving by default");
     eq((await fetch(BASE + (await bg.locator("img").nth(1).getAttribute("src")))).status, 200, "second photo served");
     // animation off; banners fade instead of slide
