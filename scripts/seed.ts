@@ -253,7 +253,7 @@ async function resetAdminPasswordOnce(email: string, password: string) {
   const result = await db.transaction(async (tx) => {
     const marker = await tx
       .insert(s.settings)
-      .values({ key: "adminPasswordReset:2026-12-27", value: "done" })
+      .values({ key: "adminPasswordReset:2026-12-27-2", value: "done" })
       .onConflictDoNothing()
       .returning({ key: s.settings.key });
     if (!marker.length) return "already done, skipped";
