@@ -1802,6 +1802,37 @@ if (!ONLY || ONLY === "features") {
     }
   });
 
+  await check("package photos: whole and as wide as the phone allows, on the packages page and inside a package", async () => {
+    const id = sql("insert into packages(name_ar, name_en, price, sort_order) values('باقة صورة كاملة', 'Whole photo', 100000, -5) returning id").split("\n")[0];
+    const phone = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+    try {
+      const photo = await phone.evaluate(() => {
+        const c = Object.assign(document.createElement("canvas"), { width: 1600, height: 900 });
+        c.getContext("2d").fillRect(0, 0, 1600, 900);
+        return c.toDataURL("image/png").split(",")[1];
+      });
+      sql(`insert into assets(key, mime, data) values('package:${id}:1', 'image/png', decode('${photo}', 'base64'))`);
+      await touchCache();
+      for (const path of ["/ar/packages", `/ar/packages/${id}`, `/en/packages/${id}`, "/ar"]) {
+        await phone.goto(BASE + path, { waitUntil: "networkidle" });
+        const got = await phone.evaluate((x) => {
+          const imgs = [...document.querySelectorAll(`main img[src*="/packages/${x}/"]`)].map((i) => {
+            const r = i.getBoundingClientRect();
+            return { ratio: r.width / r.height, left: r.left, right: r.right, fit: getComputedStyle(i).objectFit };
+          });
+          return { imgs, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, w: innerWidth };
+        }, id);
+        assert(got.imgs.length > 0, "photo on " + path);
+        eq(got.over, 0, "nothing wider than the screen on " + path);
+        for (const i of got.imgs) assert(Math.abs(i.ratio - 16 / 9) < 0.03 && i.left >= 0 && i.right <= got.w && i.fit !== "cover", `${path}: ${JSON.stringify(i)}`);
+      }
+    } finally {
+      await phone.close();
+      sql(`delete from assets where key='package:${id}:1'; delete from packages where id=${id}`);
+      await touchCache();
+    }
+  });
+
   await check("packages page: filters by destination, car and price beside the cards; clear all; load more; hidden behind a button on phones", async () => {
     const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
     sql("update packages set active=false");

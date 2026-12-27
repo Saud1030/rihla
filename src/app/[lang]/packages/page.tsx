@@ -68,13 +68,16 @@ async function Content({ lang, t }: { lang: Locale; t: Dictionary }) {
 
   return (
     <>
-      <header className="relative isolate flex min-h-[22rem] flex-col justify-end overflow-hidden rounded-3xl bg-[#0a0908] p-6 text-white md:min-h-[34rem] md:p-12" data-testid="packages-hero">
-        <div className="absolute inset-0 -z-10" aria-hidden="true">
-          <HeroSlides urls={covers.length ? covers : ["/hero/skyline-dark-2560.webp"]} animate seconds={5} />
+      <header className="relative isolate overflow-hidden rounded-3xl bg-[#0a0908] text-white md:flex md:aspect-video md:flex-col md:justify-end" data-testid="packages-hero">
+        {/* the photo is always whole: on phones the title sits under it, on wider screens over it */}
+        <div className="relative aspect-video md:absolute md:inset-0 md:-z-10" aria-hidden="true">
+          <HeroSlides urls={covers.length ? covers : ["/hero/skyline-dark-2560.webp"]} animate seconds={5} whole={covers.length > 0} />
         </div>
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-        <h1 className="max-w-[14ch] text-4xl font-bold leading-tight sm:text-5xl md:text-7xl">{T.heroTitle}</h1>
-        <p className="mt-4 text-lg font-semibold md:text-xl">{T.lead}</p>
+        <div className="absolute inset-0 -z-10 hidden bg-gradient-to-t from-black/85 via-black/20 to-transparent md:block" />
+        <div className="p-5 pb-7 md:p-12">
+          <h1 className="text-3xl font-bold leading-tight sm:text-4xl md:text-6xl lg:text-7xl">{T.heroTitle}</h1>
+          <p className="mt-2 font-semibold md:mt-4 md:text-xl">{T.lead}</p>
+        </div>
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-2 bg-amber" />
       </header>
       <div className="mt-12">

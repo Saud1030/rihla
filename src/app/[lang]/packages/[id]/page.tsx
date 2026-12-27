@@ -44,18 +44,18 @@ async function View({ lang, t, params }: { lang: Locale; t: Dictionary; params: 
   if (!row) notFound();
   const [p, st] = await Promise.all([packageView(row, lang), getSettings()]);
   return (
-    <div className="mt-4 grid gap-8 md:grid-cols-[1fr_340px] items-start">
+    <div className="mt-4 grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_340px] items-start">
       <section>
         <h1 className="text-3xl font-semibold">{p.name}</h1>
         {p.images.length > 0 && (
           <div className="mt-5 space-y-2" data-testid="package-gallery">
-            <Image src={p.images[0]} alt={p.name} width={1200} height={750} className="w-full aspect-[16/9] object-cover rounded-xl border border-line" unoptimized priority />
+            <Image src={p.images[0]} alt={p.name} width={1600} height={900} className="h-auto w-full rounded-xl border border-line" unoptimized priority />
             {p.images.length > 1 && (
               <ul className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                 {p.images.slice(1).map((src, i) => (
                   <li key={src}>
                     <a href={src} target="_blank" rel="noreferrer">
-                      <Image src={src} alt={`${p.name} ${i + 2}`} width={320} height={200} className="w-full aspect-[16/10] object-cover rounded-lg border border-line" unoptimized />
+                      <Image src={src} alt={`${p.name} ${i + 2}`} width={320} height={180} className="w-full aspect-video object-contain rounded-lg border border-line" unoptimized />
                     </a>
                   </li>
                 ))}

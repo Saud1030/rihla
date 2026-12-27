@@ -210,7 +210,7 @@ async function FeaturedPackages({ lang, t }: { lang: Locale; t: Dictionary }) {
           {t.packages.all}
         </Link>
       </div>
-      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-reveal-items>
+      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" data-reveal-items>
         {views.map((p, i) => (
           <li key={p.id}>
             <PackageCard p={p} cities={packageCities(`${top[i].p.nameAr} ${top[i].p.nameEn}`, cities)} lang={lang} t={t} title="h3" badge={i === 0 && top[0].booked > 0 ? t.packages.topBooked : undefined} />
