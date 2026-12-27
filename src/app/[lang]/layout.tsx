@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CarLoader } from "@/components/site/car-loader";
+import { ThemeKeeper } from "@/components/site/theme-keeper";
 import { RouteLoader } from "@/components/site/route-loader";
 import { SITE_THEME_SCRIPT } from "@/lib/site-theme-script";
 import "../globals.css";
@@ -82,10 +83,11 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
         <script dangerouslySetInnerHTML={{ __html: SITE_THEME_SCRIPT }} />
       </head>
       <body className="min-h-dvh flex flex-col">
+        <ThemeKeeper lang={lang} />
         <Suspense
           fallback={
             <div className="min-h-dvh grid place-items-center" aria-busy="true">
-              <CarLoader label={lang === "ar" ? "لحظات ونكون جاهزين…" : "One moment…"} />
+              <CarLoader map="first" label={lang === "ar" ? "لحظات ونكون جاهزين…" : "One moment…"} />
             </div>
           }
         >
