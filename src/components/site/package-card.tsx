@@ -12,17 +12,20 @@ type View = Awaited<ReturnType<typeof packageView>>;
 export function PackageCard({ p, cities, lang, t, title: Title = "h2", badge }: { p: View; cities: string[]; lang: Locale; t: Dictionary; title?: "h2" | "h3"; badge?: string }) {
   return (
     <article className="lift relative flex h-full flex-col overflow-hidden rounded-2xl bg-paper" data-package={p.id}>
-      <div className="relative m-2 mb-0 aspect-video overflow-hidden rounded-xl bg-sign-soft">
-        {p.images[0] ? (
-          <Image src={p.images[0]} alt="" width={800} height={450} className="absolute inset-0 size-full object-contain" unoptimized />
-        ) : (
-          <>
-            {/* no photo yet: the package's city from the skyline, with its car in front */}
-            <div aria-hidden className="absolute inset-0" style={skylineView(cities)} />
-            {p.vehicle && <Image src={p.vehicle.image} alt="" width={400} height={170} className="package-car absolute inset-x-0 bottom-[6%] mx-auto h-auto max-h-[52%] w-[62%] object-contain object-bottom rtl:-scale-x-100" unoptimized />}
-          </>
-        )}
-        {badge && <p className="absolute start-3 top-3 rounded-full bg-amber px-3 py-0.5 text-sm font-semibold text-[#1c1917]">{badge}</p>}
+      {/* the space around is on the outer box: Safari counts a margin into the picture's height */}
+      <div className="p-2 pb-0">
+        <div className="relative aspect-video overflow-hidden rounded-xl bg-sign-soft">
+          {p.images[0] ? (
+            <Image src={p.images[0]} alt="" width={800} height={450} className="absolute inset-0 size-full object-contain" unoptimized />
+          ) : (
+            <>
+              {/* no photo yet: the package's city from the skyline, with its car in front */}
+              <div aria-hidden className="absolute inset-0" style={skylineView(cities)} />
+              {p.vehicle && <Image src={p.vehicle.image} alt="" width={400} height={170} className="package-car absolute inset-x-0 bottom-[6%] mx-auto h-auto max-h-[52%] w-[62%] object-contain object-bottom rtl:-scale-x-100" unoptimized />}
+            </>
+          )}
+          {badge && <p className="absolute start-3 top-3 rounded-full bg-amber px-3 py-0.5 text-sm font-semibold text-[#1c1917]">{badge}</p>}
+        </div>
       </div>
       <div className="flex-1 px-5 pb-5 pt-4">
         <p className="text-sm text-muted">{[p.vehicle?.name, t.packages.upTo.replace("{n}", formatNumber(p.passengers, lang))].filter(Boolean).join(" | ")}</p>
