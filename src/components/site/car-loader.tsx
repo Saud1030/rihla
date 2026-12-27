@@ -1,10 +1,19 @@
 import { KingdomMap } from "./kingdom-map";
 
-/** Shown while a page loads: the map of the Kingdom with a light on its border, while a car drives along a moving road below it. */
-export function CarLoader({ label = "" }: { label?: string }) {
+/**
+ * Shown while a page loads: a car driving along a moving road. The package pages also get the map of the Kingdom above it
+ * ("first" = the very first load, when only the head script knows the page: it marks <html> and the CSS shows the map).
+ */
+export function CarLoader({ label = "", map = false }: { label?: string; map?: boolean | "first" }) {
   return (
     <div className="car-loader" role="status" aria-live="polite" data-testid="car-loader">
-      <KingdomMap />
+      {map === "first" ? (
+        <div className="map-first">
+          <KingdomMap />
+        </div>
+      ) : (
+        map && <KingdomMap />
+      )}
       <div className="road" aria-hidden>
         <span className="speed" style={{ bottom: "44px", width: "34px" }} />
         <span className="speed" style={{ bottom: "31px", width: "52px", animationDelay: "0.25s" }} />

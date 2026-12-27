@@ -614,7 +614,9 @@ html:has(.site-top) { scroll-padding-top: 7rem; }
   transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease !important;
 }
 
-/* ---------- Loading: the map of the Kingdom, and a car driving below it ---------- */
+/* ---------- Loading: a car driving, with the map of the Kingdom above it on the package pages ---------- */
+.map-first { display: none; }
+html[data-packages] .map-first { display: contents; }
 .car-loader { display: grid; justify-items: center; gap: 0.75rem; width: 100%; padding: 1.5rem 1rem; overflow-x: clip; color: var(--color-sign); }
 .car-loader .road { position: relative; width: min(21rem, 78vw); height: 6.2rem; overflow: hidden; }
 .car-loader .road::after {

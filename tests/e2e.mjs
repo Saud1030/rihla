@@ -1833,6 +1833,61 @@ if (!ONLY || ONLY === "features") {
     }
   });
 
+  await check("language switch keeps dark or light; the Kingdom's map loads only on the way to package pages", async () => {
+    const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
+    const id = sql("insert into packages(name_ar, name_en, price, sort_order) values('باقة خريطة', 'Map', 100000, 1) returning id").split("\n")[0];
+    await touchCache();
+    try {
+      for (const scheme of ["light", "dark"]) {
+        const ctx = await browser.newContext({ viewport: { width: 1300, height: 800 }, colorScheme: scheme });
+        const p = await ctx.newPage();
+        const theme = () => p.evaluate(() => [document.documentElement.lang, document.documentElement.getAttribute("data-theme")].join());
+        const flip = async (lang) => {
+          await p.locator("header a[hreflang]").first().click();
+          await p.waitForFunction((l) => document.documentElement.lang === l && location.pathname.startsWith("/" + l), lang);
+          await p.waitForTimeout(400);
+        };
+        await p.goto(`${BASE}/ar`, { waitUntil: "networkidle" });
+        eq(await theme(), `ar,${scheme}`, "the device's setting first");
+        await flip("en");
+        eq(await theme(), `en,${scheme}`, "kept without a choice");
+        const other = scheme === "dark" ? "light" : "dark";
+        await p.getByTestId("theme-toggle").first().click();
+        for (const lang of ["ar", "en", "ar"]) {
+          await flip(lang);
+          eq(await theme(), `${lang},${other}`, "the choice is kept");
+        }
+        await p.reload({ waitUntil: "networkidle" });
+        eq(await theme(), `ar,${other}`, "and after a reload");
+        await ctx.close();
+      }
+      // slow page changes, to see the loading screen
+      const ctx = await browser.newContext({ viewport: { width: 1300, height: 800 } });
+      const p = await ctx.newPage();
+      // pages normally open from a prefetched copy: none here, and the page itself is slow
+      await p.route((u) => u.searchParams.has("_rsc"), async (r) => {
+        const h = r.request().headers();
+        if (h["next-router-prefetch"] || h["next-router-segment-prefetch"] || h["purpose"] === "prefetch") return r.abort();
+        await new Promise((x) => setTimeout(x, 2500));
+        await r.continue().catch(() => {});
+      });
+      const visible = (testid) => p.getByTestId(testid).locator("visible=true").count();
+      for (const [from, link, map] of [["/ar", 'header a[href="/ar/packages"]', 1], ["/ar", 'header a[href="/ar/fleet"]', 0], ["/ar/packages", `[data-testid="package-list"] a[href="/ar/packages/${id}"]`, 1], ["/ar/packages", 'header a[href="/ar/fleet"]', 0]]) {
+        await p.goto(BASE + from, { waitUntil: "networkidle" });
+        eq(await p.evaluate(() => document.documentElement.hasAttribute("data-packages")), from === "/ar/packages", "the first loading screen of " + from);
+        await p.locator(link).first().click();
+        await p.waitForTimeout(1900);
+        assert((await visible("car-loader")) > 0, "loading screen from " + from + " to " + link);
+        eq(Math.min(1, await visible("kingdom-map")), map, "map from " + from + " to " + link);
+      }
+      await ctx.close();
+    } finally {
+      sql(`delete from packages where id=${id}`);
+      if (saved) sql(`update packages set active=true where id in (${saved})`);
+      await touchCache();
+    }
+  });
+
   await check("swipe: a package's photos and the top packages move sideways in place, in Arabic and English", async () => {
     const saved = sql("select coalesce(string_agg(id::text, ','), '') from packages where active");
     sql("update packages set active=false");

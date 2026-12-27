@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { isPackagePath } from "@/lib/package-path";
 import { CarLoader } from "./car-loader";
 
 /**
@@ -12,6 +13,7 @@ export function RouteLoader({ label }: { label: string }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const [on, setOn] = useState(false);
+  const [map, setMap] = useState(false); // going to a page about packages
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const giveUp = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
@@ -24,8 +26,9 @@ export function RouteLoader({ label }: { label: string }) {
       if (giveUp.current) clearTimeout(giveUp.current);
       timer.current = giveUp.current = null;
     };
-    const start = () => {
+    const start = (path: string) => {
       clear();
+      setMap(isPackagePath(path));
       timer.current = setTimeout(() => setOn(true), 250);
       // never left on screen if no page change follows
       giveUp.current = setTimeout(() => setOn(false), 12000);
@@ -38,7 +41,7 @@ export function RouteLoader({ label }: { label: string }) {
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/admin")) return;
       if (url.pathname === location.pathname && url.search === location.search) return; // same page (or an #anchor)
-      start();
+      start(url.pathname);
       // a quiet fade from the old page to the new one
       const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
       if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -63,7 +66,7 @@ export function RouteLoader({ label }: { label: string }) {
     const onSubmit = (e: SubmitEvent) => {
       const f = e.target as HTMLFormElement;
       // forms that open another page (the search box); forms handled on the page call preventDefault
-      if (!e.defaultPrevented && (f.method || "get").toLowerCase() === "get" && f.getAttribute("action")) start();
+      if (!e.defaultPrevented && (f.method || "get").toLowerCase() === "get" && f.getAttribute("action")) start(new URL(f.action, location.href).pathname);
     };
     const stop = () => {
       clear();
@@ -93,7 +96,7 @@ export function RouteLoader({ label }: { label: string }) {
   if (!on) return null;
   return (
     <div className="route-loader" data-testid="route-loader">
-      <CarLoader label={label} />
+      <CarLoader label={label} map={map} />
     </div>
   );
 }
