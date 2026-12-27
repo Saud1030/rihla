@@ -56,7 +56,7 @@ export function PackageBrowser({ items, groups, labels: L, lang }: { items: Brow
         )}
         <div className="min-w-0 flex-1">
           {found.length ? (
-            <ul className={`grid gap-5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : "xl:grid-cols-3"}`} data-testid="package-list">
+            <ul className={`grid grid-cols-1 gap-5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : "xl:grid-cols-3"}`} data-testid="package-list">
               {shown.map((it) => (
                 <li key={it.id}>{it.card}</li>
               ))}

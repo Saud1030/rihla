@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
  * Each photo is fetched one turn ahead, and its turn waits until it has loaded.
  * Reduced-motion users get a still photo.
  */
-export function HeroSlides({ urls, animate, seconds }: { urls: string[]; animate: boolean; seconds: number }) {
+export function HeroSlides({ urls, animate, seconds, whole = false }: { urls: string[]; animate: boolean; seconds: number; /** the whole photo, nothing cut off */ whole?: boolean }) {
   const [i, setI] = useState(0);
   const [last, setLast] = useState(0); // the furthest photo fetched so far
   const box = useRef<HTMLDivElement>(null);
@@ -34,7 +34,7 @@ export function HeroSlides({ urls, animate, seconds }: { urls: string[]; animate
           src={u}
           alt=""
           fetchPriority={n === 0 ? "high" : "low"}
-          className={`absolute inset-0 size-full object-cover transition-opacity duration-[1500ms] ${n === i ? "opacity-100" : "opacity-0"}`}
+          className={`absolute inset-0 size-full ${whole ? "object-contain" : "object-cover"} transition-opacity duration-[1500ms] ${n === i ? "opacity-100" : "opacity-0"}`}
         />
       ))}
     </div>

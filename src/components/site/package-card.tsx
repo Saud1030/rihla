@@ -12,9 +12,9 @@ type View = Awaited<ReturnType<typeof packageView>>;
 export function PackageCard({ p, cities, lang, t, title: Title = "h2", badge }: { p: View; cities: string[]; lang: Locale; t: Dictionary; title?: "h2" | "h3"; badge?: string }) {
   return (
     <article className="lift relative flex h-full flex-col overflow-hidden rounded-2xl bg-paper" data-package={p.id}>
-      <div className="relative m-2 mb-0 aspect-[5/3] overflow-hidden rounded-xl bg-sign-soft">
+      <div className="relative m-2 mb-0 aspect-video overflow-hidden rounded-xl bg-sign-soft">
         {p.images[0] ? (
-          <Image src={p.images[0]} alt="" width={800} height={480} className="size-full object-cover" unoptimized />
+          <Image src={p.images[0]} alt="" width={800} height={450} className="absolute inset-0 size-full object-contain" unoptimized />
         ) : (
           <>
             {/* no photo yet: the package's city from the skyline, with its car in front */}
