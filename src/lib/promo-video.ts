@@ -2,7 +2,8 @@ import "server-only";
 /**
  * The promo video on the home page (Admin -> Appearance -> Promo video).
  * Up to four files: Arabic / English, vertical (phones) / horizontal (computers), stored in `assets`
- * as `video:<slot>`; shown when the `promo_video_on` setting is "1".
+ * as `video:<slot>`; shown when the `promo_video_show` setting is "1"
+ * (off until switched on; the older `promo_video_on` is no longer read).
  */
 import { inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";

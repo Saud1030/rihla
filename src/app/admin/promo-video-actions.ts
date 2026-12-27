@@ -12,7 +12,7 @@ export async function savePromoVideo(_prev: ActionState, formData: FormData): Pr
   const str = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max);
   const place = formData.get("place") === "top" ? "top" : "after-banners";
   const values = [
-    { key: "promo_video_on", value: formData.get("on") === "on" ? "1" : "0" },
+    { key: "promo_video_show", value: formData.get("on") === "on" ? "1" : "0" },
     { key: "promo_video_title_ar", value: str("titleAr", 120) },
     { key: "promo_video_title_en", value: str("titleEn", 120) },
     { key: "promo_video_place", value: place },
